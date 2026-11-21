@@ -25,7 +25,7 @@ class ValidateActivitiesScreen extends ConsumerStatefulWidget {
       _ValidateActivitiesScreenState();
 }
 
-enum _ValidationTabType { maintenance, seminar, privileges, flight, tob }
+enum _ValidationTabType { maintenance, seminar, useful, privileges, flight, tob }
 
 class _ValidateActivitiesScreenState
     extends ConsumerState<ValidateActivitiesScreen>
@@ -38,6 +38,7 @@ class _ValidateActivitiesScreenState
   bool _loading = true;
   List<MaintenanceActivity> _maintenance = [];
   List<SeminarActivity> _seminars = [];
+  List<UsefulActivity> _useful = [];
   List<FlightActivity> _flight = [];
   List<TobActivity> _tob = [];
   List<PrivilegeRequest> _requests = [];
@@ -53,6 +54,7 @@ class _ValidateActivitiesScreenState
       _tabs = const [
         _ValidationTabType.maintenance,
         _ValidationTabType.seminar,
+        _ValidationTabType.useful,
         _ValidationTabType.privileges,
       ];
     } else if (auth.isAdminCrew) {
@@ -61,6 +63,7 @@ class _ValidateActivitiesScreenState
       _tabs = const [
         _ValidationTabType.maintenance,
         _ValidationTabType.seminar,
+        _ValidationTabType.useful,
         _ValidationTabType.privileges,
         _ValidationTabType.flight,
         _ValidationTabType.tob,
@@ -84,6 +87,9 @@ class _ValidateActivitiesScreenState
     final seminars = _tabs.contains(_ValidationTabType.seminar)
         ? await _service.getPendingSeminarActivities()
         : <SeminarActivity>[];
+    final useful = _tabs.contains(_ValidationTabType.useful)
+        ? await _service.getPendingUsefulActivities()
+        : <UsefulActivity>[];
     final flight = _tabs.contains(_ValidationTabType.flight)
         ? await _service.getPendingFlightActivities()
         : <FlightActivity>[];
@@ -99,6 +105,7 @@ class _ValidateActivitiesScreenState
     setState(() {
       _maintenance = maintenance;
       _seminars = seminars;
+      _useful = useful;
       _flight = flight;
       _tob = tob;
       _requests = requests;
@@ -114,8 +121,8 @@ class _ValidateActivitiesScreenState
         title: const Text('Valida Attività'),
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: MediaQuery.of(context).size.width < 420,
-          tabAlignment: MediaQuery.of(context).size.width < 420
+          isScrollable: MediaQuery.of(context).size.width < 520,
+          tabAlignment: MediaQuery.of(context).size.width < 520
               ? TabAlignment.start
               : null,
           tabs: _tabs
@@ -126,6 +133,7 @@ class _ValidateActivitiesScreenState
                       'Manutenzione (${_maintenance.length})',
                     _ValidationTabType.seminar =>
                       'Seminari (${_seminars.length})',
+                    _ValidationTabType.useful => 'Altro (${_useful.length})',
                     _ValidationTabType.privileges =>
                       'Privilegi (${_requests.length})',
                     _ValidationTabType.flight => 'Volo (${_flight.length})',
@@ -181,6 +189,22 @@ class _ValidateActivitiesScreenState
           validate: (i) => _service.validateSeminarActivity(i.id!, _adminId),
           reject: (i, r) => _service.rejectSeminarActivity(i.id!, reason: r),
           edit: editSeminarActivity,
+          onDone: _load,
+        );
+      case _ValidationTabType.useful:
+        return _ValidationTable<UsefulActivity>(
+          items: _useful,
+          detailLabel: 'Attività',
+          row: (i) => (
+            i.userFullName,
+            i.helicopterCode,
+            i.activityKind,
+            i.description,
+            i.activityDate,
+          ),
+          validate: (i) => _service.validateUsefulActivity(i.id!, _adminId),
+          reject: (i, r) => _service.rejectUsefulActivity(i.id!, reason: r),
+          edit: editUsefulActivity,
           onDone: _load,
         );
       case _ValidationTabType.privileges:

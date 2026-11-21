@@ -25,11 +25,21 @@ bool isAnnexAlignment(MaintenanceActivity a) =>
 List<UsefulDayRow> usefulDayRows(
   Iterable<MaintenanceActivity> activities,
   DateTime from,
-  DateTime to,
-) {
+  DateTime to, {
+  Iterable<UsefulActivity> usefulActivities = const [],
+}) {
   DateTime d(DateTime x) => DateTime(x.year, x.month, x.day);
   final start = d(from), end = d(to);
   final rows = <String, UsefulDayRow>{};
+  UsefulDayRow rowFor(
+    DateTime day,
+    String userId,
+    String name,
+    String licenseNumber,
+  ) => rows.putIfAbsent(
+    '${day.toIso8601String()}|$userId',
+    () => UsefulDayRow(day, userId, name, licenseNumber),
+  );
   for (final a in activities) {
     if (!a.isValidated || isAnnexAlignment(a)) continue;
     // privilegeName = "Privilegio · Categoria" (categoria facoltativa).
@@ -50,15 +60,22 @@ List<UsefulDayRow> usefulDayRows(
       day = DateTime(day.year, day.month, day.day + 1)
     ) {
       if (day.isBefore(start) || day.isAfter(end)) continue;
-      final row = rows.putIfAbsent(
-        '${day.toIso8601String()}|${a.userId}',
-        () => UsefulDayRow(day, a.userId, a.userFullName, a.userLicenza),
-      );
+      final row = rowFor(day, a.userId, a.userFullName, a.userLicenza);
       if (qualification.isNotEmpty) row.qualifications.add(qualification);
       if (task.isNotEmpty) row.tasks.add(task);
       final order = a.ordineLavoro?.trim() ?? '';
       if (order.isNotEmpty) row.orders.add(order);
     }
+  }
+  for (final a in usefulActivities) {
+    if (!a.isValidated) continue;
+    final day = d(a.activityDate);
+    if (day.isBefore(start) || day.isAfter(end)) continue;
+    final row = rowFor(day, a.userId, a.userFullName, a.userLicenza);
+    if (a.helicopterCode.isNotEmpty) row.qualifications.add(a.helicopterCode);
+    final desc = a.description?.trim() ?? '';
+    final task = desc.isNotEmpty ? '${a.activityKind}: $desc' : a.activityKind;
+    if (task.isNotEmpty) row.tasks.add(task);
   }
   return rows.values.toList()..sort(
     (a, b) =>

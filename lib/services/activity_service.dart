@@ -119,6 +119,16 @@ class ActivityService {
         'user_profiles': _findUser(item['user_id'] as String),
       });
 
+  UsefulActivity _toUseful(Map<String, dynamic> item) =>
+      UsefulActivity.fromJson({
+        ...item,
+        'helicopter_types': _findReference(
+          'helicopterTypes',
+          item['helicopter_type_id'] as int?,
+        ),
+        'user_profiles': _findUser(item['user_id'] as String),
+      });
+
   Future<void> addMaintenanceActivity(MaintenanceActivity act) async {
     final rows = _db.maintenanceActs;
     final now = DateTime.now().toIso8601String();
@@ -250,6 +260,18 @@ class ActivityService {
     Map<String, dynamic> fields, {
     bool pendingOnly = false,
   }) => _update(() => _db.seminars, _db.saveSeminars, id, fields, pendingOnly);
+
+  Future<void> updateUsefulActivity(
+    int id,
+    Map<String, dynamic> fields, {
+    bool pendingOnly = false,
+  }) => _update(
+    () => _db.usefulActs,
+    _db.saveUsefulActs,
+    id,
+    fields,
+    pendingOnly,
+  );
 
   Future<void> _update(
     List<Map<String, dynamic>> Function() read,
@@ -709,6 +731,96 @@ class ActivityService {
     return items.map(_toSeminar).toList();
   }
 
+  Future<void> addUsefulActivity(UsefulActivity act) async {
+    final rows = _db.usefulActs;
+    final now = DateTime.now().toIso8601String();
+    rows.add({
+      'id': _nextId(rows),
+      ...act.toInsertJson(),
+      'is_validated': false,
+      'validated_by': null,
+      'validated_at': null,
+      'created_at': now,
+    });
+    await _db.saveUsefulActs(rows);
+    await _notifications.notifyMaintenanceAdmins(
+      type: 'USEFUL_PENDING',
+      message:
+          'Attività utile da validare: ${_userName(act.userId)} · ${act.activityKind} · ${_formatDate(act.activityDate)}.',
+    );
+  }
+
+  Future<void> validateUsefulActivity(int id, String adminId) async {
+    final rows = _db.usefulActs;
+    final index = rows.indexWhere((item) => item['id'] == id);
+    if (index == -1) throw Exception('Attività utile non trovata');
+    final activity = _toUseful(rows[index]);
+    rows[index] = {
+      ...rows[index],
+      'is_validated': true,
+      'validated_by': adminId,
+      'validated_at': DateTime.now().toIso8601String(),
+    };
+    await _db.saveUsefulActs(rows);
+    await _notifications.createNotification(
+      userId: activity.userId,
+      type: 'USEFUL_VALIDATED',
+      message:
+          'Attività utile approvata: ${activity.activityKind} · ${_formatDate(activity.activityDate)}.',
+    );
+  }
+
+  Future<void> rejectUsefulActivity(int id, {String? reason}) async {
+    final current = _db.usefulActs.firstWhere(
+      (item) => item['id'] == id,
+      orElse: () => <String, dynamic>{},
+    );
+    final rows = _db.usefulActs.where((item) => item['id'] != id).toList();
+    await _db.saveUsefulActs(rows);
+    if (current.isNotEmpty) {
+      final activity = _toUseful(current);
+      await _notifications.createNotification(
+        userId: activity.userId,
+        type: 'USEFUL_REJECTED',
+        message:
+            'Attività utile non approvata: ${activity.activityKind} · ${_formatDate(activity.activityDate)}.${_reasonSuffix(reason)}',
+      );
+    }
+  }
+
+  Future<void> deleteUsefulActivity(int id) async {
+    final rows = _db.usefulActs.where((item) => item['id'] != id).toList();
+    await _db.saveUsefulActs(rows);
+  }
+
+  Future<List<UsefulActivity>> getUserUsefulActivities(String userId) async {
+    final items =
+        _db.usefulActs.where((item) => item['user_id'] == userId).toList()
+          ..sort(
+            (a, b) => _parseDate(
+              b,
+              'activity_date',
+            ).compareTo(_parseDate(a, 'activity_date')),
+          );
+    return items.map(_toUseful).toList();
+  }
+
+  Future<List<UsefulActivity>> getPendingUsefulActivities() async {
+    final items =
+        _db.usefulActs.where((item) => item['is_validated'] != true).toList()
+          ..sort(
+            (a, b) =>
+                DateTime.parse(
+                  b['created_at'] as String? ?? b['activity_date'] as String,
+                ).compareTo(
+                  DateTime.parse(
+                    a['created_at'] as String? ?? a['activity_date'] as String,
+                  ),
+                ),
+          );
+    return items.map(_toUseful).toList();
+  }
+
   Future<int> getPendingActivitiesCount() async {
     final maintenance = _db.maintenanceActs.where(
       (item) => item['is_validated'] != true,
@@ -716,6 +828,11 @@ class ActivityService {
     final flight = _db.flightActs.where((item) => item['is_validated'] != true);
     final tob = _db.tobActs.where((item) => item['is_validated'] != true);
     final seminars = _db.seminars.where((item) => item['is_validated'] != true);
-    return maintenance.length + flight.length + tob.length + seminars.length;
+    final useful = _db.usefulActs.where((item) => item['is_validated'] != true);
+    return maintenance.length +
+        flight.length +
+        tob.length +
+        seminars.length +
+        useful.length;
   }
 }

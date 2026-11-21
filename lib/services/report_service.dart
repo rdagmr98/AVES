@@ -499,12 +499,14 @@ class ReportService {
   }) async {
     final users = await _userService.getAllUsers();
     final acts = <MaintenanceActivity>[];
+    final useful = <UsefulActivity>[];
     for (final u in users.where(
       (u) => unit == null || u.orgUnitId == unit.id,
     )) {
       acts.addAll(await _activityService.getUserMaintenanceActivities(u.id));
+      useful.addAll(await _activityService.getUserUsefulActivities(u.id));
     }
-    final rows = usefulDayRows(acts, from, to);
+    final rows = usefulDayRows(acts, from, to, usefulActivities: useful);
     final df = DateFormat('dd/MM/yyyy');
     final signer = unit == null
         ? 'IL CAPO SQUADRA / IL CAPO LINEA'

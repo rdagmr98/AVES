@@ -25,6 +25,7 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
   String? description,
   Map<int, String>? helicopters,
   int? helicopterId,
+  bool helicopterOptional = false,
   String detailLabel = '',
   String? detailKey,
   Map<int?, String> Function(int heliId)? details,
@@ -38,6 +39,7 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
   Set<int> poligonoHelicopters = const {},
   String? type,
   List<String> types = const [],
+  String typeKey = 'activity_type',
 }) {
   final fmt = DateFormat('dd/MM/yyyy');
   final narrow = MediaQuery.sizeOf(context).width < 600;
@@ -166,7 +168,7 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
           Navigator.of(c).pop({
             dateKey: iso(date),
             if (period) ...{'date_from': iso(from), 'date_to': iso(to)},
-            if (types.isNotEmpty) 'activity_type': activityType,
+            if (types.isNotEmpty) typeKey: activityType,
             if (helicopters != null) 'helicopter_type_id': heliId,
             ?detailKey: detail,
             // h:mm arrotonda al minuto: riscrive solo se l'admin ha cambiato
@@ -210,7 +212,7 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
                       dropdown<int?>(
                         'Elicottero',
                         heliId,
-                        helicopters,
+                        {if (helicopterOptional) null: 'Nessuno', ...helicopters},
                         (v) => heliId = v,
                       ),
                       if (detailKey != null)
@@ -604,6 +606,46 @@ Future<bool> editSeminarActivity(
   );
   if (fields == null) return false;
   await ActivityService().updateSeminarActivity(
+    a.id!,
+    fields,
+    pendingOnly: pendingOnly,
+  );
+  return true;
+}
+
+Future<bool> editUsefulActivity(
+  BuildContext context,
+  UsefulActivity a, {
+  bool pendingOnly = false,
+}) async {
+  final users = UserService();
+  final licenses = await users.getUserLicenses(a.userId);
+  final privileges = await users.getUserPrivileges(a.userId);
+  if (!context.mounted) return false;
+  final helis = {
+    for (final l in licenses) l.helicopterTypeId: l.helicopterCode,
+    for (final p in privileges) p.helicopterTypeId: p.helicopterCode,
+    if (a.helicopterTypeId != null) a.helicopterTypeId!: a.helicopterCode,
+  };
+  final fields = await showActivityEditDialog(
+    context,
+    title: 'Modifica attività utile',
+    date: a.activityDate,
+    description: a.description,
+    type: usefulActivityKinds.contains(a.activityKind)
+        ? a.activityKind
+        : usefulActivityKinds.first,
+    types: [
+      ...usefulActivityKinds,
+      if (!usefulActivityKinds.contains(a.activityKind)) a.activityKind,
+    ],
+    typeKey: 'activity_kind',
+    helicopters: helis.isEmpty ? null : helis,
+    helicopterId: a.helicopterTypeId,
+    helicopterOptional: true,
+  );
+  if (fields == null) return false;
+  await ActivityService().updateUsefulActivity(
     a.id!,
     fields,
     pendingOnly: pendingOnly,

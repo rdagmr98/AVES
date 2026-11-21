@@ -52,12 +52,21 @@ const _types = [
     submit: 'Invia richiesta seminario NAM/MHF',
     disabled: 'Nessun privilegio manutentivo assegnato.',
   ),
+  (
+    icon: Icons.menu_book_outlined,
+    label: 'Altro',
+    title: 'Altra attività tecnica',
+    hint:
+        'Studio manuali, ricambi, PCPA, documentazione, equipaggiamenti di missione: non serve un privilegio. Conta come giornata utile per i 6 mesi in 2 anni (P-66), non per la currency dei privilegi.',
+    submit: 'Invia attività',
+    disabled: '',
+  ),
 ];
 
 class AddActivityScreen extends ConsumerStatefulWidget {
   const AddActivityScreen({super.key, this.initialTab = 0});
 
-  /// 0 manutenzione, 1 volo, 2 TOB, 3 seminario.
+  /// 0 manutenzione, 1 volo, 2 TOB, 3 seminario, 4 altro.
   final int initialTab;
 
   @override
@@ -70,10 +79,11 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   final _flightDescCtrl = TextEditingController();
   final _tobDescCtrl = TextEditingController();
   final _seminarDescCtrl = TextEditingController();
+  final _usefulDescCtrl = TextEditingController();
   final _flightHoursCtrl = TextEditingController();
   final _tobHoursCtrl = TextEditingController();
 
-  late int _type = widget.initialTab.clamp(0, 3);
+  late int _type = widget.initialTab.clamp(0, 4);
 
   int? _maintenanceHelicopterId;
   Set<int> _maintenancePrivilegeIds = {};
@@ -96,6 +106,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   int? _tobCapabilityId;
   DateTime _tobDate = DateTime.now();
   DateTime _seminarDate = DateTime.now();
+  String? _usefulKind;
+  DateTime _usefulDate = DateTime.now();
+  int? _usefulHelicopterId;
 
   bool _saving = false;
 
@@ -108,6 +121,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     _flightDescCtrl.dispose();
     _tobDescCtrl.dispose();
     _seminarDescCtrl.dispose();
+    _usefulDescCtrl.dispose();
     _flightHoursCtrl.dispose();
     _tobHoursCtrl.dispose();
     super.dispose();
@@ -348,6 +362,32 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     }
   }
 
+  Future<void> _submitUseful(UserProfile user) async {
+    if (_usefulKind == null) {
+      _showMessage('Seleziona il tipo di attività.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _service.addUsefulActivity(
+        UsefulActivity(
+          userId: user.id,
+          activityKind: _usefulKind!,
+          activityDate: _usefulDate,
+          helicopterTypeId: _usefulHelicopterId,
+          description: _usefulDescCtrl.text.trim().isEmpty
+              ? null
+              : _usefulDescCtrl.text.trim(),
+          submittedBy: user.id,
+        ),
+      );
+      _finishSubmit();
+    } catch (e) {
+      if (mounted) setState(() => _saving = false);
+      _showMessage(e.toString());
+    }
+  }
+
   void _finishSubmit() {
     setState(() {
       _saving = false;
@@ -355,6 +395,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _maintenanceDateFrom = null;
       _maintenanceDateTo = null;
       _flightIsPoligono = false;
+      _usefulKind = null;
+      _usefulHelicopterId = null;
     });
     _maintenanceDescCtrl.clear();
     _maintenanceMatricolaCtrl.clear();
@@ -362,6 +404,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     _maintenanceOrdLavCtrl.clear();
     _flightDescCtrl.clear();
     _tobDescCtrl.clear();
+    _usefulDescCtrl.clear();
     _flightHoursCtrl.clear();
     _tobHoursCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -395,8 +438,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       auth.hasTCrew || auth.hasMdbCrew,
       auth.hasTobCrew,
       auth.privileges.isNotEmpty,
+      true,
     ];
-    // Tipo richiesto non abilitato: si apre il primo abilitato (-1 = nessuno).
+    // Tipo richiesto non abilitato: si apre il primo abilitato.
     final type = enabled[_type] ? _type : enabled.indexOf(true);
 
     final maintenancePrivileges = auth.privileges;
@@ -477,6 +521,24 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       (c) => c.tobCapabilityId == _tobCapabilityId,
     )) {
       _tobCapabilityId = null;
+    }
+    final usefulHelicopters = <int, _HelicopterOption>{
+      for (final l in auth.licenses)
+        l.helicopterTypeId: _HelicopterOption(
+          id: l.helicopterTypeId,
+          code: l.helicopterCode,
+          name: l.helicopterName,
+        ),
+      for (final p in auth.privileges)
+        p.helicopterTypeId: _HelicopterOption(
+          id: p.helicopterTypeId,
+          code: p.helicopterCode,
+          name: p.helicopterName,
+        ),
+    }.values.toList()
+      ..sort((a, b) => a.code.compareTo(b.code));
+    if (!usefulHelicopters.any((h) => h.id == _usefulHelicopterId)) {
+      _usefulHelicopterId = null;
     }
 
     final fields = switch (type) {
@@ -748,6 +810,54 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           ),
         ),
       ],
+      4 => [
+        LabeledField(
+          label: 'Tipo',
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final kind in usefulActivityKinds)
+                ChoiceChip(
+                  label: Text(kind),
+                  selected: _usefulKind == kind,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _usefulKind = kind),
+                ),
+            ],
+          ),
+        ),
+        LabeledField(
+          label: 'Data attività',
+          child: _DateTile(
+            date: _usefulDate,
+            onTap: () =>
+                _pickDate((value) => _usefulDate = value, _usefulDate),
+          ),
+        ),
+        if (usefulHelicopters.isNotEmpty)
+          LabeledField(
+            label: 'Elicottero',
+            optional: true,
+            child: _HelicopterChips(
+              options: usefulHelicopters,
+              selected: _usefulHelicopterId,
+              onSelected: (id) => setState(
+                () => _usefulHelicopterId =
+                    _usefulHelicopterId == id ? null : id,
+              ),
+            ),
+          ),
+        LabeledField(
+          label: 'Descrizione',
+          optional: true,
+          child: TextField(
+            controller: _usefulDescCtrl,
+            minLines: 2,
+            maxLines: 4,
+          ),
+        ),
+      ],
       _ => const <Widget>[],
     };
 
@@ -755,7 +865,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       0 => _submitMaintenance,
       1 => _submitFlight,
       2 => _submitTob,
-      _ => _submitSeminar,
+      3 => _submitSeminar,
+      _ => _submitUseful,
     };
 
     return Scaffold(
@@ -763,67 +874,66 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
         title: const Text('Nuova attività'),
       ),
-      body: type < 0
-          ? const _NoTypesState()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            for (var i = 0; i < _types.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 8),
-                              Expanded(
-                                child: _TypeTile(
-                                  icon: _types[i].icon,
-                                  label: _types[i].label,
-                                  selected: i == type,
-                                  enabled: enabled[i],
-                                  onTap: () => enabled[i]
-                                      ? setState(() => _type = i)
-                                      : _showMessage(_types[i].disabled),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                FormHeader(
-                                  icon: _types[type].icon,
-                                  title: _types[type].title,
-                                  hint: _types[type].hint,
-                                ),
-                                const SizedBox(height: 20),
-                                ...fields,
-                              ],
-                            ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      for (var i = 0; i < _types.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        // Larghezza secondo l'etichetta: a 360 dp anche
+                        // «Manutenzione» resta a 12 px con cinque tessere.
+                        Expanded(
+                          flex: _types[i].label.length + 4,
+                          child: _TypeTile(
+                            icon: _types[i].icon,
+                            label: _types[i].label,
+                            selected: i == type,
+                            enabled: enabled[i],
+                            onTap: () => enabled[i]
+                                ? setState(() => _type = i)
+                                : _showMessage(_types[i].disabled),
                           ),
                         ),
                       ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FormHeader(
+                            icon: _types[type].icon,
+                            title: _types[type].title,
+                            hint: _types[type].hint,
+                          ),
+                          const SizedBox(height: 20),
+                          ...fields,
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-      bottomNavigationBar: type < 0
-          ? null
-          : SaveBar(
-              label: _types[type].submit,
-              icon: Icons.send_rounded,
-              saving: _saving,
-              onPressed: () => submit(user),
-            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SaveBar(
+        label: _types[type].submit,
+        icon: Icons.send_rounded,
+        saving: _saving,
+        onPressed: () => submit(user),
+      ),
     );
   }
 
@@ -1004,48 +1114,6 @@ class _DateTile extends StatelessWidget {
               : textTheme.bodyLarge,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-class _NoTypesState extends StatelessWidget {
-  const _NoTypesState();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.assignment_late_outlined,
-              size: 48,
-              color: AppColors.textHint,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Nessuna abilitazione assegnata',
-              style: textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Aggiungi privilegi manutentivi o equipaggi di volo nel profilo per inserire attività.',
-              style: textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () => context.go('/profile'),
-              icon: const Icon(Icons.person_outline),
-              label: const Text('Vai al profilo'),
-            ),
-          ],
         ),
       ),
     );

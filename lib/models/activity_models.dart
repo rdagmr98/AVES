@@ -539,6 +539,91 @@ class SeminarActivity {
   String get status => isValidated ? 'validated' : 'pending';
 }
 
+const usefulActivityKinds = [
+  'Studio dei manuali',
+  'Ritiro o ispezione di ricambi',
+  'Prelievo di PCPA',
+  'Aggiornamento della documentazione',
+  'Controllo degli equipaggiamenti di missione',
+];
+
+class UsefulActivity {
+  final int? id;
+  final String userId;
+  final String activityKind;
+  final DateTime activityDate;
+  final int? helicopterTypeId;
+  final String? description;
+  final bool isValidated;
+  final String? validatedBy;
+  final DateTime? validatedAt;
+  final String? submittedBy;
+  final DateTime? createdAt;
+
+  // Joined
+  final String helicopterCode;
+  final String userFullName;
+  final String userLicenza;
+
+  const UsefulActivity({
+    this.id,
+    required this.userId,
+    required this.activityKind,
+    required this.activityDate,
+    this.helicopterTypeId,
+    this.description,
+    this.isValidated = false,
+    this.validatedBy,
+    this.validatedAt,
+    this.submittedBy,
+    this.createdAt,
+    this.helicopterCode = '',
+    this.userFullName = '',
+    this.userLicenza = '',
+  });
+
+  factory UsefulActivity.fromJson(Map<String, dynamic> j) => UsefulActivity(
+    id: j['id'] as int?,
+    userId: j['user_id'] as String,
+    activityKind: j['activity_kind'] as String,
+    activityDate: DateTime.parse(j['activity_date'] as String),
+    helicopterTypeId: j['helicopter_type_id'] as int?,
+    description: j['description'] as String?,
+    isValidated: j['is_validated'] as bool? ?? false,
+    validatedBy: j['validated_by'] as String?,
+    validatedAt: j['validated_at'] != null
+        ? DateTime.parse(j['validated_at'] as String)
+        : null,
+    submittedBy: j['submitted_by'] as String?,
+    createdAt: j['created_at'] != null
+        ? DateTime.parse(j['created_at'] as String)
+        : null,
+    helicopterCode:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+        '',
+    userFullName: () {
+      final u = j['user_profiles'] as Map<String, dynamic>?;
+      if (u == null) return '';
+      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+    }(),
+    userLicenza:
+        (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']
+            as String? ??
+        '',
+  );
+
+  Map<String, dynamic> toInsertJson() => {
+    'user_id': userId,
+    'activity_kind': activityKind,
+    'activity_date': activityDate.toIso8601String().split('T').first,
+    if (helicopterTypeId != null) 'helicopter_type_id': helicopterTypeId,
+    'description': description,
+    'submitted_by': submittedBy,
+  };
+
+  String get status => isValidated ? 'validated' : 'pending';
+}
+
 class NotificationModel {
   final int id;
   final String userId;

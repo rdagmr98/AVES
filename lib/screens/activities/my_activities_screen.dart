@@ -28,7 +28,7 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
     super.initState();
     final user = ref.read(authProvider).userProfile;
     _tabController = TabController(
-      length: 4,
+      length: 5,
       vsync: this,
       initialIndex: _initialTabIndex(widget.initialType),
     );
@@ -51,6 +51,8 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
         return 2;
       case 'seminar':
         return 3;
+      case 'useful':
+        return 4;
       case 'maintenance':
       default:
         return 0;
@@ -141,6 +143,7 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
             Tab(text: 'Volo'),
             Tab(text: 'TOB'),
             Tab(text: 'Seminari'),
+            Tab(text: 'Altre'),
           ],
         ),
       ),
@@ -293,6 +296,41 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
                     )
                     .toList(),
               ),
+              _ActivitySection(
+                title: 'Altre attività tecniche',
+                children: data.useful
+                    .map(
+                      (item) => _ActivityListTile(
+                        title: item.helicopterCode.isEmpty
+                            ? item.activityKind
+                            : '${item.helicopterCode} · ${item.activityKind}',
+                        subtitle: item.description ?? 'Nessuna descrizione',
+                        date: item.activityDate,
+                        isValidated: item.isValidated,
+                        onEdit: item.id != null && !item.isValidated
+                            ? () => _editActivity(
+                                () => editUsefulActivity(
+                                  context,
+                                  item,
+                                  pendingOnly: true,
+                                ),
+                                user.id,
+                              )
+                            : null,
+                        onDelete: item.id != null && !item.isValidated
+                            ? () {
+                                _deleteActivity(
+                                  title: item.activityKind,
+                                  delete: () =>
+                                      _service.deleteUsefulActivity(item.id!),
+                                  userId: user.id,
+                                );
+                              }
+                            : null,
+                      ),
+                    )
+                    .toList(),
+              ),
             ],
           );
         },
@@ -305,11 +343,13 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
     final flight = await _service.getUserFlightActivities(userId);
     final tob = await _service.getUserTobActivities(userId);
     final seminars = await _service.getUserSeminarActivities(userId);
+    final useful = await _service.getUserUsefulActivities(userId);
     return _MyActivitiesData(
       maintenance: maintenance,
       flight: flight,
       tob: tob,
       seminars: seminars,
+      useful: useful,
     );
   }
 }
@@ -320,18 +360,21 @@ class _MyActivitiesData {
     required this.flight,
     required this.tob,
     required this.seminars,
+    required this.useful,
   });
 
   const _MyActivitiesData.empty()
     : maintenance = const [],
       flight = const [],
       tob = const [],
-      seminars = const [];
+      seminars = const [],
+      useful = const [];
 
   final List<MaintenanceActivity> maintenance;
   final List<FlightActivity> flight;
   final List<TobActivity> tob;
   final List<SeminarActivity> seminars;
+  final List<UsefulActivity> useful;
 }
 
 class _ActivitySection extends StatelessWidget {

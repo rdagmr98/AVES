@@ -113,7 +113,10 @@ class P66Service {
     final cutoff = _cutoff24Months();
     final days = <String>{};
 
-    for (final activity in _db.maintenanceActs.where(
+    for (final activity in [
+      ..._db.maintenanceActs,
+      ..._db.usefulActs,
+    ].where(
       (item) => item['user_id'] == userId && item['is_validated'] == true,
     )) {
       final effectiveDate = _effectiveDate(activity);
@@ -126,7 +129,10 @@ class P66Service {
   }
 
   DateTime? lastActivityDate(String userId) {
-    final acts = _db.maintenanceActs
+    final acts = [
+      ..._db.maintenanceActs,
+      ..._db.usefulActs,
+    ]
         .where(
           (item) => item['user_id'] == userId && item['is_validated'] == true,
         )

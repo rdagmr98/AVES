@@ -67,4 +67,40 @@ void main() {
       expect(rows.last.orders, {'WO 12'});
     },
   );
+
+  test(
+    'attività utile e manutentiva stesso tecnico e giorno = una riga; utile non validata esclusa',
+    () {
+      final rows = usefulDayRows(
+        [act('ROSSI', d(2026, 4, 5), desc: 'ispezione 100h')],
+        d(2026, 4, 1),
+        d(2026, 4, 30),
+        usefulActivities: [
+          UsefulActivity(
+            userId: 'ROSSI',
+            activityKind: 'Studio dei manuali',
+            activityDate: d(2026, 4, 5),
+            helicopterTypeId: 2,
+            helicopterCode: 'UH205',
+            description: 'cap. 62',
+            isValidated: true,
+            userFullName: 'ROSSI',
+          ),
+          UsefulActivity(
+            userId: 'BIANCHI',
+            activityKind: 'Prelievo di PCPA',
+            activityDate: d(2026, 4, 5),
+            isValidated: false,
+            userFullName: 'BIANCHI',
+          ),
+        ],
+      );
+      expect(rows.map((r) => r.name), ['ROSSI']);
+      expect(rows.single.qualifications, {'AB206 B1.3', 'UH205'});
+      expect(rows.single.tasks, {
+        'ispezione 100h',
+        'Studio dei manuali: cap. 62',
+      });
+    },
+  );
 }

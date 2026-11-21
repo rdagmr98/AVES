@@ -709,6 +709,9 @@ class UserService {
     await _db.saveTobActs(
       _db.tobActs.where((item) => item['user_id'] != userId).toList(),
     );
+    await _db.saveUsefulActs(
+      _db.usefulActs.where((item) => item['user_id'] != userId).toList(),
+    );
     await _db.saveNotifications(
       _db.notifications.where((item) => item['user_id'] != userId).toList(),
     );
