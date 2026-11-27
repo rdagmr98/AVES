@@ -3,6 +3,7 @@
 import 'dart:html' as html;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -273,9 +274,19 @@ class ReportService {
       }
     }
 
+    Future<pw.Font> font(String name) async =>
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$name.ttf'));
     final pdf = buildPrivilegeMatrixPdf(
       privilegeTypes: allPrivilegeTypes,
       sections: sections,
+      regular: await font('Regular'),
+      medium: await font('Medium'),
+      bold: await font('Bold'),
+      logo: pw.MemoryImage(
+        (await rootBundle.load('assets/images/aves_logo_pdf.png'))
+            .buffer
+            .asUint8List(),
+      ),
       filterInfo: [
         if (orgUnitId != null) 'U.O. filtrato',
         if (licenseTypeId != null) 'Tipo licenza filtrato',
