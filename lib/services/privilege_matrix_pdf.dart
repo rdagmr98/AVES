@@ -234,14 +234,14 @@ pw.Widget _pageFooter(
   );
 }
 
-/// Pallino pieno: segno sobrio da lista di abilitazione, leggibile anche in
-/// bianco e nero e distinto se affiancato.
-pw.Widget _goMark({double size = 9}) => pw.Container(
+/// Quadratino pieno (scelta dell'utente, bocciati spunta verde e pallino):
+/// segno sobrio da lista di abilitazione, nero pieno anche in B/N.
+pw.Widget _goMark({double size = 10}) => pw.Container(
       width: size,
       height: size,
-      decoration: const pw.BoxDecoration(
+      decoration: pw.BoxDecoration(
         color: _navy,
-        shape: pw.BoxShape.circle,
+        borderRadius: pw.BorderRadius.circular(size / 10),
       ),
     );
 
