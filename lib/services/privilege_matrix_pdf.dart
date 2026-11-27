@@ -21,13 +21,12 @@ class MatrixRow {
 const _navy = PdfColor.fromInt(0xFF1F3A5F);
 const _ink = PdfColor.fromInt(0xFF1F2937);
 const _muted = PdfColor.fromInt(0xFF5B6472);
-const _go = PdfColor.fromInt(0xFF1E5631);
 const _headBg = PdfColor.fromInt(0xFFE8EDF4);
 const _zebra = PdfColor.fromInt(0xFFF4F6F9);
 const _line = PdfColor.fromInt(0xFFCFD6E0);
 const _legendBg = PdfColor.fromInt(0xFFF8F9FB);
 
-/// Matrice privilegi in A4 orizzontale: una sezione (MultiPage) per
+/// Certifying Staff List (matrice privilegi) in A4 orizzontale: una sezione (MultiPage) per
 /// elicottero, così intestazione, legenda e piè di pagina si ripetono con
 /// l'elicottero anche nelle pagine di continuazione. Colonne = codici
 /// privilegio orizzontali, spiegati nella legenda di ogni foglio.
@@ -44,7 +43,7 @@ pw.Document buildPrivilegeMatrixPdf({
   String filterInfo = '',
 }) {
   final theme = pw.ThemeData.withFont(base: regular, bold: bold);
-  final pdf = pw.Document(title: 'Matrice Privilegi CSL', theme: theme);
+  final pdf = pw.Document(title: 'Certifying Staff List', theme: theme);
   final page = pw.PageTheme(
     pageFormat: PdfPageFormat.a4.landscape,
     margin: const pw.EdgeInsets.fromLTRB(28, 22, 28, 18),
@@ -103,7 +102,7 @@ pw.Widget _pageHeader(String heliCode, pw.ImageProvider? logo, pw.Font medium) {
               ),
               pw.SizedBox(height: 1),
               pw.Text(
-                'MATRICE PRIVILEGI CSL',
+                'CERTIFYING STAFF LIST',
                 style: pw.TextStyle(
                   fontSize: 17,
                   fontWeight: pw.FontWeight.bold,
@@ -220,7 +219,7 @@ pw.Widget _pageFooter(
       pw.SizedBox(height: 5),
       pw.Row(
         children: [
-          _goMark(width: 13, height: 9),
+          _goMark(size: 8),
           pw.Text('  privilegio in corso di validità (GO)', style: small),
           if (filterInfo.isNotEmpty)
             pw.Text('     Filtri: $filterInfo', style: small),
@@ -235,27 +234,14 @@ pw.Widget _pageFooter(
   );
 }
 
-/// Tessera verde con spunta bianca: verde = GO a colori, in bianco e nero
-/// resta un tassello scuro con il segno, distinto anche se affiancato.
-pw.Widget _goMark({double width = 20, double height = 13}) => pw.Container(
-      width: width,
-      height: height,
-      decoration: pw.BoxDecoration(
-        color: _go,
-        borderRadius: pw.BorderRadius.circular(2.5),
-      ),
-      // Coordinate PDF: l'asse y sale verso l'alto.
-      child: pw.CustomPaint(
-        size: PdfPoint(width, height),
-        painter: (canvas, size) => canvas
-          ..setStrokeColor(PdfColors.white)
-          ..setLineWidth(height / 8)
-          ..setLineCap(PdfLineCap.round)
-          ..setLineJoin(PdfLineJoin.round)
-          ..moveTo(size.x * 0.33, size.y * 0.52)
-          ..lineTo(size.x * 0.45, size.y * 0.28)
-          ..lineTo(size.x * 0.67, size.y * 0.74)
-          ..strokePath(),
+/// Pallino pieno: segno sobrio da lista di abilitazione, leggibile anche in
+/// bianco e nero e distinto se affiancato.
+pw.Widget _goMark({double size = 9}) => pw.Container(
+      width: size,
+      height: size,
+      decoration: const pw.BoxDecoration(
+        color: _navy,
+        shape: pw.BoxShape.circle,
       ),
     );
 

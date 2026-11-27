@@ -307,7 +307,7 @@ class _AdminPrivilegesDashboardState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Matrice Privilegi'),
+          title: const Text('Certifying Staff List'),
           content: SizedBox(
             width: double.maxFinite,
             child: Column(
@@ -1313,7 +1313,7 @@ class _AdminPrivilegesDashboardState
             ),
             ListTile(
               leading: const Icon(Icons.grid_on_outlined),
-              title: const Text('Matrice Privilegi'),
+              title: const Text('Certifying Staff List'),
               onTap: () {
                 Navigator.of(context).pop();
                 _printPrivilegeMatrix();
@@ -2043,7 +2043,7 @@ class _AdminPrivilegesDashboardState
             ),
             const SizedBox(height: 8),
             _NavButton(
-              label: 'Matrice Privilegi',
+              label: 'Certifying Staff List',
               icon: Icons.grid_on_outlined,
               onTap: _printPrivilegeMatrix,
             ),
