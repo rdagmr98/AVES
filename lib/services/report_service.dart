@@ -283,9 +283,9 @@ class ReportService {
       medium: await font('Medium'),
       bold: await font('Bold'),
       logo: pw.MemoryImage(
-        (await rootBundle.load('assets/images/aves_logo_pdf.png'))
-            .buffer
-            .asUint8List(),
+        (await rootBundle.load(
+          'assets/images/aves_logo_pdf.png',
+        )).buffer.asUint8List(),
       ),
       filterInfo: [
         if (orgUnitId != null) 'U.O. filtrato',
@@ -298,9 +298,9 @@ class ReportService {
     );
   }
 
-  /// Allegato D-P3-02 del MdQ (Em. 1): registro giornate lavorative utili già
-  /// compilato con le attività validate; restano da apporre le firme dei
-  /// tecnici, del Capo Squadra / Capo Linea e il visto del Capo Sezione.
+  /// Modulo D-P3-02 del MdQ: registro delle giornate utili per tecnico,
+  /// precompilato con le attività validate, stesse colonne del modulo IETP.
+  /// Niente firma per riga: le firme sono in fondo.
   Future<void> downloadUsefulDaysRegister({
     required DateTime from,
     required DateTime to,
@@ -316,12 +316,13 @@ class ReportService {
       useful.addAll(await _activityService.getUserUsefulActivities(u.id));
     }
     final rows = usefulDayRows(acts, from, to, usefulActivities: useful);
+    // Riepilogo: l'ultima riga di ogni tecnico porta il suo totale.
+    final totals = [
+      for (var i = 0; i < rows.length; i++)
+        if (i == rows.length - 1 || rows[i + 1].userId != rows[i].userId)
+          rows[i],
+    ];
     final df = DateFormat('dd/MM/yyyy');
-    final signer = unit == null
-        ? 'IL CAPO SQUADRA / IL CAPO LINEA'
-        : unit.code == 'LINEA'
-        ? 'IL CAPO LINEA'
-        : 'IL CAPO SQUADRA';
     pw.Widget sign(String title) => pw.Column(
       children: [
         pw.Text(
@@ -332,6 +333,28 @@ class ReportService {
         pw.SizedBox(height: 30),
         pw.Container(width: 200, height: 0.6, color: PdfColors.black),
       ],
+    );
+    pw.Widget table(
+      List<String> headers,
+      List<List<String>> data,
+      List<double> flex,
+      Set<int> centered,
+    ) => pw.TableHelper.fromTextArray(
+      headers: headers,
+      data: data,
+      headerStyle: pw.TextStyle(
+        fontSize: 9,
+        fontWeight: pw.FontWeight.bold,
+        color: PdfColors.white,
+      ),
+      headerDecoration: const pw.BoxDecoration(color: PdfColors.blueGrey800),
+      cellStyle: const pw.TextStyle(fontSize: 8.5),
+      cellHeight: 22,
+      cellAlignment: pw.Alignment.centerLeft,
+      cellAlignments: {for (final c in centered) c: pw.Alignment.center},
+      columnWidths: {
+        for (var c = 0; c < flex.length; c++) c: pw.FlexColumnWidth(flex[c]),
+      },
     );
 
     final pdf = pw.Document();
@@ -345,15 +368,16 @@ class ReportService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'Allegato D-P3-02 · Registro giornate lavorative utili',
+                'D-P3-02 Registro delle giornate utili',
                 style: pw.TextStyle(
                   fontSize: 14,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
               pw.Text(
-                'U.O.: ${unit?.name ?? 'tutte'}    '
-                'Periodo: ${df.format(from)} - ${df.format(to)}',
+                'Registro: ______    '
+                'Ambito (squadra o linea di volo): ${unit?.name ?? 'tutte'}    '
+                'Periodo: dal ${df.format(from)} al ${df.format(to)}',
                 style: const pw.TextStyle(fontSize: 10),
               ),
             ],
@@ -367,66 +391,62 @@ class ReportService {
           ),
         ),
         build: (_) => [
-          pw.TableHelper.fromTextArray(
-            headers: const [
+          table(
+            const [
               'N.',
+              'Cognome e nome',
+              'Giornata n.',
               'Data',
-              'Cognome Nome',
-              'Certificato / abilitazione',
-              'Task svolto',
+              'Abilitazione',
+              'Attività svolta',
               'C.I.P. / OdL / WO',
-              'Firma',
             ],
-            data: [
+            [
               for (var i = 0; i < rows.length; i++)
                 [
                   '${i + 1}',
-                  df.format(rows[i].day),
                   rows[i].name,
-                  [
-                    if (rows[i].licenseNumber.isNotEmpty)
-                      'Lic. ${rows[i].licenseNumber}',
-                    ...rows[i].qualifications,
-                  ].join('\n'),
+                  '${rows[i].dayNumber}',
+                  df.format(rows[i].day),
+                  rows[i].qualifications.join('\n'),
                   rows[i].tasks.join('; '),
                   rows[i].orders.join(', '),
-                  '',
                 ],
               // ponytail: righe vuote per chi non ha registrato nell'app.
               for (var i = 0; i < 6; i++)
                 ['${rows.length + i + 1}', '', '', '', '', '', ''],
             ],
-            headerStyle: pw.TextStyle(
-              fontSize: 9,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-            ),
-            headerDecoration: const pw.BoxDecoration(
-              color: PdfColors.blueGrey800,
-            ),
-            cellStyle: const pw.TextStyle(fontSize: 8.5),
-            cellHeight: 26,
-            cellAlignment: pw.Alignment.centerLeft,
-            cellAlignments: const {
-              0: pw.Alignment.center,
-              1: pw.Alignment.center,
-            },
-            columnWidths: const {
-              0: pw.FlexColumnWidth(0.45),
-              1: pw.FlexColumnWidth(0.8),
-              2: pw.FlexColumnWidth(1.75),
-              3: pw.FlexColumnWidth(1.55),
-              4: pw.FlexColumnWidth(2.4),
-              5: pw.FlexColumnWidth(1.2),
-              6: pw.FlexColumnWidth(1.5),
-            },
+            const [0.7, 3.6, 1.2, 1.6, 2.1, 4.8, 3],
+            const {0, 2, 3},
+          ),
+          pw.SizedBox(height: 14),
+          pw.Text(
+            'Riepilogo',
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+          ),
+          pw.SizedBox(height: 4),
+          table(
+            const ['N.', 'Cognome e nome', 'Licenza', 'Giornate utili'],
+            [
+              for (var i = 0; i < totals.length; i++)
+                [
+                  '${i + 1}',
+                  totals[i].name,
+                  totals[i].licenseNumber,
+                  '${totals[i].dayNumber}',
+                ],
+              for (var i = 0; i < 3; i++)
+                ['${totals.length + i + 1}', '', '', ''],
+            ],
+            const [0.8, 8.2, 4, 4],
+            const {0, 3},
           ),
           pw.SizedBox(height: 28),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
             children: [
-              sign(signer),
-              sign('VISTO\nIL CAPO SEZIONE MANTENIMENTO'),
+              sign('Capo Squadra o Capo Tecnico Linea di Volo'),
+              sign('Capo Sez. Manutenzione'),
             ],
           ),
         ],

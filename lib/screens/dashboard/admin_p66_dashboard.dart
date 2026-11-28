@@ -331,8 +331,8 @@ class _AdminP66DashboardState extends ConsumerState<AdminP66Dashboard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Giornate lavorative utili precompilate con le attività '
-                  'validate. Restano da firmare.',
+                  'Giornate utili per tecnico, precompilate con le attività '
+                  'validate. Restano le firme in fondo.',
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(

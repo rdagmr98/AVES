@@ -12,6 +12,9 @@ class UsefulDayRow {
   final qualifications = <String>{};
   final tasks = <String>{};
   final orders = <String>{};
+
+  /// Giornata n. del tecnico nel registro: riparte da 1 per ognuno.
+  int dayNumber = 0;
 }
 
 /// Righe importate dall'Annesso: riallineano la currency, non sono giornate
@@ -20,7 +23,7 @@ bool isAnnexAlignment(MaintenanceActivity a) =>
     (a.description ?? '').startsWith('Riallineamento currency');
 
 /// Una riga per tecnico e giorno in [from, to] (date incluse), ordinate per
-/// data e nome. Le attività su più giorni (`date_from`-`date_to`) danno una
+/// tecnico e data, con la giornata n. progressiva di ciascuno. Le attività su più giorni (`date_from`-`date_to`) danno una
 /// giornata per ogni giorno, come il conteggio P-66.
 List<UsefulDayRow> usefulDayRows(
   Iterable<MaintenanceActivity> activities,
@@ -77,8 +80,17 @@ List<UsefulDayRow> usefulDayRows(
     final task = desc.isNotEmpty ? '${a.activityKind}: $desc' : a.activityKind;
     if (task.isNotEmpty) row.tasks.add(task);
   }
-  return rows.values.toList()..sort(
-    (a, b) =>
-        a.day != b.day ? a.day.compareTo(b.day) : a.name.compareTo(b.name),
-  );
+  final list = rows.values.toList()
+    ..sort((a, b) {
+      final c = a.name.compareTo(b.name);
+      if (c != 0) return c;
+      final u = a.userId.compareTo(b.userId); // omonimi
+      return u != 0 ? u : a.day.compareTo(b.day);
+    });
+  for (var i = 0; i < list.length; i++) {
+    list[i].dayNumber = i > 0 && list[i - 1].userId == list[i].userId
+        ? list[i - 1].dayNumber + 1
+        : 1;
+  }
+  return list;
 }

@@ -37,6 +37,26 @@ void main() {
     expect(rows.map((r) => r.day), [d(2026, 4, 1), d(2026, 4, 2)]);
     expect(rows.first.qualifications, {'AB206 B1.3'});
     expect(rows.first.tasks, {'Manutenzione T/M'});
+    expect(rows.map((r) => r.dayNumber), [1, 2]);
+  });
+
+  test('ordine per tecnico e data, giornata n. riparte per ognuno', () {
+    final rows = usefulDayRows(
+      [
+        act('VERDI', d(2026, 4, 2)),
+        act('ROSSI', d(2026, 4, 3)),
+        act('VERDI', d(2026, 4, 1)),
+        act('ROSSI', d(2026, 4, 1)),
+      ],
+      d(2026, 4, 1),
+      d(2026, 4, 30),
+    );
+    expect(rows.map((r) => '${r.name} ${r.day.day} ${r.dayNumber}'), [
+      'ROSSI 1 1',
+      'ROSSI 3 2',
+      'VERDI 1 1',
+      'VERDI 2 2',
+    ]);
   });
 
   test(
