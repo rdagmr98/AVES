@@ -12,6 +12,7 @@ import '../../services/gh_db_service.dart';
 import '../../services/user_service.dart';
 import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/currency_badge_widget.dart';
+import '../../widgets/form_parts.dart';
 
 class GroupSeminarScreen extends ConsumerStatefulWidget {
   const GroupSeminarScreen({super.key});
@@ -160,6 +161,171 @@ class _GroupSeminarScreenState extends ConsumerState<GroupSeminarScreen> {
     final visible = [..._filteredUsers];
     if (!_sortByName) sortByExpiry(visible, _expiry);
 
+    // Da PC pagina larga: dettagli a sinistra, partecipanti a destra.
+    final desk = desktopWidth(context);
+    final details = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Dettagli Seminario',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            AppDropdown<String>(
+              initialValue: _seminarType,
+              decoration: const InputDecoration(labelText: 'Tipo Seminario'),
+              items: const [
+                DropdownMenuItem(value: 'NAM', child: Text('NAM')),
+                DropdownMenuItem(value: 'MHF', child: Text('MHF')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _seminarType = value);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Data Seminario'),
+              subtitle: Text(DateFormat('dd/MM/yyyy').format(_selectedDate)),
+              trailing: const Icon(Icons.calendar_today),
+              onTap: () async {
+                final picked = await showDateDialog(
+                  context,
+                  initialDate: _selectedDate,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null) {
+                  setState(() => _selectedDate = picked);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _noteCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Note (opzionale)'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final participants = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Partecipanti approvati (${_selectedUserIds.length}/${_filteredUsers.length})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.event_busy, size: 18),
+                      label: Text('Scadenza'),
+                      tooltip: 'Prima chi scade prima',
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.sort_by_alpha, size: 18),
+                      label: Text('A-Z'),
+                      tooltip: 'Ordine alfabetico',
+                    ),
+                  ],
+                  selected: {_sortByName},
+                  onSelectionChanged: (v) =>
+                      setState(() => _sortByName = v.first),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _toggleSelectAll,
+                  icon: Icon(
+                    _selectedUserIds.length == _filteredUsers.length
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                  ),
+                  label: Text(
+                    _selectedUserIds.length == _filteredUsers.length
+                        ? 'Deseleziona'
+                        : 'Seleziona',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _searchCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Cerca partecipante',
+                prefixIcon: Icon(Icons.search),
+              ),
+              onChanged: _updateSearch,
+            ),
+            const SizedBox(height: 16),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 400),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final user = visible[index];
+                  final isSelected = _selectedUserIds.contains(user.id);
+                  final (badge, badgeColor) = expiryBadge(
+                    _expiry[user.id],
+                    never: 'Mai svolto',
+                  );
+                  return CheckboxListTile(
+                    value: isSelected,
+                    // casella a sinistra, scadenza a destra
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(user.fullName, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(
+                      '${user.orgUnitName}${user.numeroLicenza != null ? ' • ${user.numeroLicenza}' : ''}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    secondary: Text(
+                      badge,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        if (value == true) {
+                          _selectedUserIds.add(user.id);
+                        } else {
+                          _selectedUserIds.remove(user.id);
+                        }
+                      });
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -179,201 +345,23 @@ class _GroupSeminarScreenState extends ConsumerState<GroupSeminarScreen> {
               padding: const EdgeInsets.all(16),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
+                  constraints: BoxConstraints(maxWidth: desk ?? 800),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Dettagli Seminario',
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 16),
-                              AppDropdown<String>(
-                                initialValue: _seminarType,
-                                decoration: const InputDecoration(
-                                  labelText: 'Tipo Seminario',
-                                ),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: 'NAM',
-                                    child: Text('NAM'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'MHF',
-                                    child: Text('MHF'),
-                                  ),
-                                ],
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    setState(() => _seminarType = value);
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                title: const Text('Data Seminario'),
-                                subtitle: Text(
-                                  DateFormat(
-                                    'dd/MM/yyyy',
-                                  ).format(_selectedDate),
-                                ),
-                                trailing: const Icon(Icons.calendar_today),
-                                onTap: () async {
-                                  final picked = await showDateDialog(
-                                    context,
-                                    initialDate: _selectedDate,
-                                    firstDate: DateTime(2020),
-                                    lastDate: DateTime.now(),
-                                  );
-                                  if (picked != null) {
-                                    setState(() => _selectedDate = picked);
-                                  }
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              TextField(
-                                controller: _noteCtrl,
-                                maxLines: 3,
-                                decoration: const InputDecoration(
-                                  labelText: 'Note (opzionale)',
-                                ),
-                              ),
-                            ],
-                          ),
+                      if (desk == null) ...[
+                        details,
+                        const SizedBox(height: 16),
+                        participants,
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 2, child: details),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 3, child: participants),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Partecipanti approvati (${_selectedUserIds.length}/${_filteredUsers.length})',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
-                                    ),
-                                  ),
-                                  SegmentedButton<bool>(
-                                    showSelectedIcon: false,
-                                    style: const ButtonStyle(
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                    segments: const [
-                                      ButtonSegment(
-                                        value: false,
-                                        icon: Icon(Icons.event_busy, size: 18),
-                                        label: Text('Scadenza'),
-                                        tooltip: 'Prima chi scade prima',
-                                      ),
-                                      ButtonSegment(
-                                        value: true,
-                                        icon: Icon(
-                                          Icons.sort_by_alpha,
-                                          size: 18,
-                                        ),
-                                        label: Text('A-Z'),
-                                        tooltip: 'Ordine alfabetico',
-                                      ),
-                                    ],
-                                    selected: {_sortByName},
-                                    onSelectionChanged: (v) =>
-                                        setState(() => _sortByName = v.first),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  TextButton.icon(
-                                    onPressed: _toggleSelectAll,
-                                    icon: Icon(
-                                      _selectedUserIds.length ==
-                                              _filteredUsers.length
-                                          ? Icons.check_box
-                                          : Icons.check_box_outline_blank,
-                                    ),
-                                    label: Text(
-                                      _selectedUserIds.length ==
-                                              _filteredUsers.length
-                                          ? 'Deseleziona'
-                                          : 'Seleziona',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              TextField(
-                                controller: _searchCtrl,
-                                decoration: const InputDecoration(
-                                  labelText: 'Cerca partecipante',
-                                  prefixIcon: Icon(Icons.search),
-                                ),
-                                onChanged: _updateSearch,
-                              ),
-                              const SizedBox(height: 16),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxHeight: 400,
-                                ),
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: visible.length,
-                                  itemBuilder: (context, index) {
-                                    final user = visible[index];
-                                    final isSelected = _selectedUserIds
-                                        .contains(user.id);
-                                    final (badge, badgeColor) = expiryBadge(
-                                      _expiry[user.id],
-                                      never: 'Mai svolto',
-                                    );
-                                    return CheckboxListTile(
-                                      value: isSelected,
-                                      // casella a sinistra, scadenza a destra
-                                      controlAffinity:
-                                          ListTileControlAffinity.leading,
-                                      title: Text(
-                                        user.fullName,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      subtitle: Text(
-                                        '${user.orgUnitName}${user.numeroLicenza != null ? ' • ${user.numeroLicenza}' : ''}',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      secondary: Text(
-                                        badge,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: badgeColor,
-                                        ),
-                                      ),
-                                      onChanged: (value) {
-                                        setState(() {
-                                          if (value == true) {
-                                            _selectedUserIds.add(user.id);
-                                          } else {
-                                            _selectedUserIds.remove(user.id);
-                                          }
-                                        });
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                       const SizedBox(height: 24),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,

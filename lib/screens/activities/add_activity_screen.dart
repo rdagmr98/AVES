@@ -869,6 +869,11 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _ => _submitUseful,
     };
 
+    // Da PC: pagina larga e campi su due colonne, nell'ordine (prima la
+    // sinistra dall'alto, poi la destra).
+    final desk = desktopWidth(context);
+    final half = (fields.length + 1) ~/ 2;
+
     return Scaffold(
       appBar: AppBar(
         leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
@@ -879,7 +884,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: BoxConstraints(maxWidth: desk ?? 560),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -917,7 +922,29 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             hint: _types[type].hint,
                           ),
                           const SizedBox(height: 20),
-                          ...fields,
+                          if (desk == null)
+                            ...fields
+                          else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: fields.sublist(0, half),
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: fields.sublist(half),
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),

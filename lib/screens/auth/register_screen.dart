@@ -363,11 +363,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  Widget _buildDialogContent(List<Widget> children) {
+  /// [desk]: larghezza da PC (vedi desktopWidth), null sul telefono.
+  Widget _buildDialogContent(double? desk, List<Widget> children) {
     return SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      child: SizedBox(
+        width: desk,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: desk ?? 360),
+          child: Column(mainAxisSize: MainAxisSize.min, children: children),
+        ),
       ),
     );
   }
@@ -403,110 +407,124 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         String fascia = 'A';
         final selectedCapabilityIds = <int>{};
         return StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Aggiungi equipaggio'),
-            scrollable: true,
-            content: _buildDialogContent([
-              AppDropdown<int>(
-                initialValue: helicopterId,
-                menuMaxHeight: 300,
-                decoration: const InputDecoration(labelText: 'Elicottero'),
-                items: helicopterItems,
-                onChanged: (value) =>
-                    setDialogState(() => helicopterId = value),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Tipo equipaggio',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: ['T', 'TOB', 'MTB']
-                    .map(
-                      (value) => ChoiceChip(
-                        label: Text(value),
-                        selected: crewType == value,
-                        onSelected: (_) => setDialogState(() {
-                          crewType = value;
-                          if (crewType != 'TOB') {
-                            selectedCapabilityIds.clear();
-                          }
-                        }),
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-              if (crewType == 'TOB') ...[
-                const SizedBox(height: 16),
-                AppDropdown<String>(
-                  initialValue: fascia,
+          builder: (context, setDialogState) {
+            // Da PC: dialog largo, capacità TOB su 2 colonne.
+            final desk = desktopWidth(context, max: 800);
+            final capTiles = [
+              for (final capability in tobCapabilities)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: selectedCapabilityIds.contains(capability.id),
+                  title: Text(capability.name, softWrap: true),
+                  onChanged: (_) => setDialogState(() {
+                    if (selectedCapabilityIds.contains(capability.id)) {
+                      selectedCapabilityIds.remove(capability.id);
+                    } else {
+                      selectedCapabilityIds.add(capability.id);
+                    }
+                  }),
+                ),
+            ];
+            return AlertDialog(
+              title: const Text('Aggiungi equipaggio'),
+              scrollable: true,
+              content: _buildDialogContent(desk, [
+                AppDropdown<int>(
+                  initialValue: helicopterId,
                   menuMaxHeight: 300,
-                  decoration: const InputDecoration(labelText: 'Fascia TOB'),
-                  items: fasciaItems,
+                  decoration: const InputDecoration(labelText: 'Elicottero'),
+                  items: helicopterItems,
                   onChanged: (value) =>
-                      setDialogState(() => fascia = value ?? 'A'),
+                      setDialogState(() => helicopterId = value),
                 ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Capacità TOB',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...tobCapabilities.map(
-                  (capability) => CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: selectedCapabilityIds.contains(capability.id),
-                    title: Text(capability.name, softWrap: true),
-                    onChanged: (_) => setDialogState(() {
-                      if (selectedCapabilityIds.contains(capability.id)) {
-                        selectedCapabilityIds.remove(capability.id);
-                      } else {
-                        selectedCapabilityIds.add(capability.id);
-                      }
-                    }),
-                  ),
-                ),
-              ] else ...[
                 const SizedBox(height: 16),
                 Text(
-                  crewType == 'MTB'
-                      ? 'MTB richiede solo la selezione dell\'elicottero.'
-                      : 'T richiede solo la selezione dell\'elicottero.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                  'Tipo equipaggio',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ['T', 'TOB', 'MTB']
+                      .map(
+                        (value) => ChoiceChip(
+                          label: Text(value),
+                          selected: crewType == value,
+                          onSelected: (_) => setDialogState(() {
+                            crewType = value;
+                            if (crewType != 'TOB') {
+                              selectedCapabilityIds.clear();
+                            }
+                          }),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+                if (crewType == 'TOB') ...[
+                  const SizedBox(height: 16),
+                  AppDropdown<String>(
+                    initialValue: fascia,
+                    menuMaxHeight: 300,
+                    decoration: const InputDecoration(labelText: 'Fascia TOB'),
+                    items: fasciaItems,
+                    onChanged: (value) =>
+                        setDialogState(() => fascia = value ?? 'A'),
                   ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Capacità TOB',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (desk == null)
+                    ...capTiles
+                  else
+                    Wrap(
+                      children: [
+                        for (final t in capTiles)
+                          SizedBox(width: (desk / 2).floorToDouble(), child: t),
+                      ],
+                    ),
+                ] else ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    crewType == 'MTB'
+                        ? 'MTB richiede solo la selezione dell\'elicottero.'
+                        : 'T richiede solo la selezione dell\'elicottero.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ]),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Annulla'),
+                ),
+                ElevatedButton(
+                  style: _dialogActionStyle(),
+                  onPressed: () {
+                    if (helicopterId == null) {
+                      return;
+                    }
+                    Navigator.of(dialogContext).pop({
+                      'helicopter_type_id': helicopterId,
+                      'crew_type': crewType,
+                      'tob_grade': crewType == 'TOB' ? fascia : null,
+                      'selected_capability_ids': selectedCapabilityIds.toList(),
+                    });
+                  },
+                  child: const Text('Conferma'),
                 ),
               ],
-            ]),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Annulla'),
-              ),
-              ElevatedButton(
-                style: _dialogActionStyle(),
-                onPressed: () {
-                  if (helicopterId == null) {
-                    return;
-                  }
-                  Navigator.of(dialogContext).pop({
-                    'helicopter_type_id': helicopterId,
-                    'crew_type': crewType,
-                    'tob_grade': crewType == 'TOB' ? fascia : null,
-                    'selected_capability_ids': selectedCapabilityIds.toList(),
-                  });
-                },
-                child: const Text('Conferma'),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -591,97 +609,102 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         int? selectedLicenseId = existingLicId;
         final selectedPrivilegeIds = Set<int>.from(existingPrivIds);
         return StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Configura manutenzione per elicottero'),
-            scrollable: true,
-            content: _buildDialogContent([
-              if (forHelicopterId == null)
-                AppDropdown<int>(
-                  initialValue: selectedHelicopter,
+          builder: (context, setDialogState) {
+            // Da PC: dialog largo, privilegi su 3 colonne.
+            final desk = desktopWidth(context, max: 800);
+            return AlertDialog(
+              title: const Text('Configura manutenzione per elicottero'),
+              scrollable: true,
+              content: _buildDialogContent(desk, [
+                if (forHelicopterId == null)
+                  AppDropdown<int>(
+                    initialValue: selectedHelicopter,
+                    menuMaxHeight: 300,
+                    decoration: const InputDecoration(labelText: 'Elicottero'),
+                    items: helicopterTypes
+                        .where((h) => !presetLic(h.id))
+                        .map(
+                          (h) => DropdownMenuItem<int>(
+                            value: h.id,
+                            child: Text(h.name),
+                          ),
+                        )
+                        .toList(growable: false),
+                    onChanged: (v) =>
+                        setDialogState(() => selectedHelicopter = v),
+                  ),
+                const SizedBox(height: 16),
+                AppDropdown<int?>(
+                  initialValue: selectedLicenseId,
                   menuMaxHeight: 300,
-                  decoration: const InputDecoration(labelText: 'Elicottero'),
-                  items: helicopterTypes
-                      .where((h) => !presetLic(h.id))
-                      .map(
-                        (h) => DropdownMenuItem<int>(
-                          value: h.id,
-                          child: Text(h.name),
-                        ),
-                      )
-                      .toList(growable: false),
-                  onChanged: (v) =>
-                      setDialogState(() => selectedHelicopter = v),
-                ),
-              const SizedBox(height: 16),
-              AppDropdown<int?>(
-                initialValue: selectedLicenseId,
-                menuMaxHeight: 300,
-                decoration: const InputDecoration(labelText: 'Tipo licenza'),
-                hint: const Text('Nessuna'),
-                items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('Nessuna'),
-                  ),
-                  ...licenseTypes.map(
-                    (lt) => DropdownMenuItem<int?>(
-                      value: lt.id,
-                      child: Text(lt.code),
+                  decoration: const InputDecoration(labelText: 'Tipo licenza'),
+                  hint: const Text('Nessuna'),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Nessuna'),
                     ),
-                  ),
-                ],
-                onChanged: presetLic(selectedHelicopter)
-                    ? null
-                    : (v) => setDialogState(() => selectedLicenseId = v),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                locked
-                    ? 'Privilegi manutentivi (li assegna l\'amministratore)'
-                    : 'Privilegi manutentivi',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              if (locked)
+                    ...licenseTypes.map(
+                      (lt) => DropdownMenuItem<int?>(
+                        value: lt.id,
+                        child: Text(lt.code),
+                      ),
+                    ),
+                  ],
+                  onChanged: presetLic(selectedHelicopter)
+                      ? null
+                      : (v) => setDialogState(() => selectedLicenseId = v),
+                ),
+                const SizedBox(height: 16),
                 Text(
-                  _privNames(privilegeTypes, {
-                    for (final p in _pendingPrivileges)
-                      if (p['helicopter_type_id'] == selectedHelicopter)
-                        p['privilege_type_id'] as int,
-                  }),
-                )
-              else
-                MultiCheckList<int>(
-                  options: {for (final pt in privilegeTypes) pt.id: pt.name},
-                  selected: selectedPrivilegeIds,
-                  onChanged: (ids) => setDialogState(
-                    () => selectedPrivilegeIds
-                      ..clear()
-                      ..addAll(ids),
-                  ),
+                  locked
+                      ? 'Privilegi manutentivi (li assegna l\'amministratore)'
+                      : 'Privilegi manutentivi',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-            ]),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Annulla'),
-              ),
-              ElevatedButton(
-                style: _dialogActionStyle(),
-                onPressed: () {
-                  if (selectedHelicopter == null) return;
-                  Navigator.of(dialogContext).pop(
-                    _MaintenanceDialogResult(
-                      helicopterId: selectedHelicopter!,
-                      licenseTypeId: selectedLicenseId,
-                      privilegeTypeIds: selectedPrivilegeIds.toList(),
+                const SizedBox(height: 8),
+                if (locked)
+                  Text(
+                    _privNames(privilegeTypes, {
+                      for (final p in _pendingPrivileges)
+                        if (p['helicopter_type_id'] == selectedHelicopter)
+                          p['privilege_type_id'] as int,
+                    }),
+                  )
+                else
+                  MultiCheckList<int>(
+                    options: {for (final pt in privilegeTypes) pt.id: pt.name},
+                    itemWidth: desk == null ? null : (desk / 3).floorToDouble(),
+                    selected: selectedPrivilegeIds,
+                    onChanged: (ids) => setDialogState(
+                      () => selectedPrivilegeIds
+                        ..clear()
+                        ..addAll(ids),
                     ),
-                  );
-                },
-                child: const Text('Conferma'),
-              ),
-            ],
-          ),
+                  ),
+              ]),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Annulla'),
+                ),
+                ElevatedButton(
+                  style: _dialogActionStyle(),
+                  onPressed: () {
+                    if (selectedHelicopter == null) return;
+                    Navigator.of(dialogContext).pop(
+                      _MaintenanceDialogResult(
+                        helicopterId: selectedHelicopter!,
+                        licenseTypeId: selectedLicenseId,
+                        privilegeTypeIds: selectedPrivilegeIds.toList(),
+                      ),
+                    );
+                  },
+                  child: const Text('Conferma'),
+                ),
+              ],
+            );
+          },
         );
       },
     );

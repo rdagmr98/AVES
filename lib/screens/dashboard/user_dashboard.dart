@@ -16,6 +16,7 @@ import '../../services/notification_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/web_notification_service.dart';
 import '../../widgets/aves_logo_widget.dart';
+import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/notification_panel_widget.dart';
@@ -139,6 +140,22 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
     final unreadPtas = _ptaService.getUserUnreadPtas(user.id);
 
     Future<void> openNotifications() async {
+      // Da PC dialog largo al centro, sul telefono foglio dal basso.
+      final desk = desktopWidth(context, max: 900);
+      if (desk != null) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: desk,
+              height: MediaQuery.sizeOf(context).height * 0.8,
+              child: NotificationPanelWidget(userId: user.id),
+            ),
+          ),
+        );
+        return;
+      }
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -178,49 +195,62 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
           .where((c) => c.helicopterTypeId == heli.id)
           .map((c) => c.crewType)
           .toSet();
+      Widget sheet(BuildContext _) => _HelicopterSheet(
+        helicopter: heli,
+        privileges: auth.privileges
+            .where((p) => p.helicopterTypeId == heli.id)
+            .toList(),
+        licenses: [
+          for (final l in auth.licenses)
+            if (l.helicopterTypeId == heli.id) l.licenseName,
+        ],
+        maintenance: auth.currency['maintenance'],
+        perPrivilege: CurrencyService().getPerPrivilegeCurrency(
+          user.id,
+          helicopterTypeIds: {heli.id},
+        ),
+        flight: [
+          if (crewTypes.isNotEmpty)
+            (
+              crewTypes.contains('T')
+                  ? 'Volo T'
+                  : crewTypes.contains('TOB')
+                  ? 'Volo TOB'
+                  : 'Volo MTB',
+              '3 h a semestre',
+              crewStatus('flight_t'),
+            ),
+          if (crewTypes.contains('TOB'))
+            ('Base TOB', 'Fascia ${fascia ?? '-'}', crewStatus('tob_base')),
+          for (final cap in auth.tobCapabilities)
+            if (cap.helicopterTypeId == heli.id)
+              (
+                cap.capabilityName,
+                'Capacità TOB',
+                crewStatus('tob_${heli.id}_${cap.tobCapabilityId}'),
+              ),
+          if (crewTypes.contains('MTB'))
+            ('Mitragliere di Bordo', 'Poligono', crewStatus('mtb')),
+        ],
+      );
+      // Da PC dialog largo al centro, sul telefono foglio dal basso.
+      final desk = desktopWidth(context, max: 1000);
+      if (desk != null) {
+        showDialog<void>(
+          context: context,
+          builder: (c) => Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(width: desk, child: sheet(c)),
+          ),
+        );
+        return;
+      }
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
         backgroundColor: AppColors.surface,
-        builder: (_) => _HelicopterSheet(
-          helicopter: heli,
-          privileges: auth.privileges
-              .where((p) => p.helicopterTypeId == heli.id)
-              .toList(),
-          licenses: [
-            for (final l in auth.licenses)
-              if (l.helicopterTypeId == heli.id) l.licenseName,
-          ],
-          maintenance: auth.currency['maintenance'],
-          perPrivilege: CurrencyService().getPerPrivilegeCurrency(
-            user.id,
-            helicopterTypeIds: {heli.id},
-          ),
-          flight: [
-            if (crewTypes.isNotEmpty)
-              (
-                crewTypes.contains('T')
-                    ? 'Volo T'
-                    : crewTypes.contains('TOB')
-                    ? 'Volo TOB'
-                    : 'Volo MTB',
-                '3 h a semestre',
-                crewStatus('flight_t'),
-              ),
-            if (crewTypes.contains('TOB'))
-              ('Base TOB', 'Fascia ${fascia ?? '-'}', crewStatus('tob_base')),
-            for (final cap in auth.tobCapabilities)
-              if (cap.helicopterTypeId == heli.id)
-                (
-                  cap.capabilityName,
-                  'Capacità TOB',
-                  crewStatus('tob_${heli.id}_${cap.tobCapabilityId}'),
-                ),
-            if (crewTypes.contains('MTB'))
-              ('Mitragliere di Bordo', 'Poligono', crewStatus('mtb')),
-          ],
-        ),
+        builder: sheet,
       );
     }
 
@@ -757,9 +787,66 @@ class _HelicopterSheet extends StatelessWidget {
       context,
     ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
 
+    // Da PC (dialog): privilegi a sinistra, volo e licenze a destra.
+    final wide = desktopWidth(context) != null;
+    final privSection = <Widget>[
+      if (sorted.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text('Privilegi', style: sectionStyle),
+        const SizedBox(height: 8),
+        FutureBuilder<List<PrivilegeCurrencyStatus>>(
+          future: perPrivilege,
+          builder: (context, snap) {
+            CurrencyStatus? statusFor(UserPrivilege p) {
+              if (blocked != null) return blocked;
+              for (final s in snap.data ?? const []) {
+                if (s.privilegeTypeId == p.privilegeTypeId &&
+                    s.licenseTypeId == p.licenseTypeId) {
+                  return s.status;
+                }
+              }
+              return null;
+            }
+
+            return _SheetGroup([
+              for (final p in sorted)
+                _SheetRow(
+                  title: p.privilegeCode.isEmpty
+                      ? p.label
+                      : '${p.privilegeCode} · ${p.label}',
+                  status: snap.hasData ? statusFor(p) : null,
+                  loading: !snap.hasData,
+                ),
+            ]);
+          },
+        ),
+      ],
+    ];
+    final others = <Widget>[
+      if (flight.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text('Qualifiche di volo', style: sectionStyle),
+        const SizedBox(height: 8),
+        _SheetGroup([
+          for (final f in flight)
+            _SheetRow(title: f.$1, subtitle: f.$2, status: f.$3),
+        ]),
+      ],
+      if (licenses.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text('Licenze', style: sectionStyle),
+        const SizedBox(height: 8),
+        _SheetGroup([
+          for (final l in licenses) _SheetRow(title: l, showStatus: false),
+        ]),
+      ],
+    ];
+
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        padding: wide
+            ? const EdgeInsets.all(24)
+            : const EdgeInsets.fromLTRB(20, 0, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -779,55 +866,28 @@ class _HelicopterSheet extends StatelessWidget {
                 letterSpacing: -0.3,
               ),
             ),
-            if (sorted.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('Privilegi', style: sectionStyle),
-              const SizedBox(height: 8),
-              FutureBuilder<List<PrivilegeCurrencyStatus>>(
-                future: perPrivilege,
-                builder: (context, snap) {
-                  CurrencyStatus? statusFor(UserPrivilege p) {
-                    if (blocked != null) return blocked;
-                    for (final s in snap.data ?? const []) {
-                      if (s.privilegeTypeId == p.privilegeTypeId &&
-                          s.licenseTypeId == p.licenseTypeId) {
-                        return s.status;
-                      }
-                    }
-                    return null;
-                  }
-
-                  return _SheetGroup([
-                    for (final p in sorted)
-                      _SheetRow(
-                        title: p.privilegeCode.isEmpty
-                            ? p.label
-                            : '${p.privilegeCode} · ${p.label}',
-                        status: snap.hasData ? statusFor(p) : null,
-                        loading: !snap.hasData,
-                      ),
-                  ]);
-                },
+            if (!wide) ...[
+              ...privSection,
+              ...others,
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: privSection,
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: others,
+                    ),
+                  ),
+                ],
               ),
-            ],
-            if (flight.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('Qualifiche di volo', style: sectionStyle),
-              const SizedBox(height: 8),
-              _SheetGroup([
-                for (final f in flight)
-                  _SheetRow(title: f.$1, subtitle: f.$2, status: f.$3),
-              ]),
-            ],
-            if (licenses.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('Licenze', style: sectionStyle),
-              const SizedBox(height: 8),
-              _SheetGroup([
-                for (final l in licenses)
-                  _SheetRow(title: l, showStatus: false),
-              ]),
-            ],
           ],
         ),
       ),

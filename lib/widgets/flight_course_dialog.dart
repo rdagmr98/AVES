@@ -11,6 +11,7 @@ import '../services/hours_format.dart';
 import '../services/user_service.dart';
 import 'app_dropdown.dart';
 import 'date_range_dialog.dart';
+import 'form_parts.dart';
 import 'hours_field.dart';
 
 const _courseTypes = ['Corso iniziale', 'Corso di ripristino'];
@@ -71,138 +72,167 @@ Future<bool> registerFlightCourse(
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
-      builder: (c, setD) => AlertDialog(
-        title: Text(
-          'Corso volo  ·  ${user.fullName}',
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: SizedBox(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                label('Tipo'),
-                AppDropdown<String>(
-                  initialValue: type,
-                  isDense: true,
-                  items: [
-                    for (final ct in _courseTypes)
-                      DropdownMenuItem(value: ct, child: Text(ct)),
-                  ],
-                  onChanged: (v) => type = v ?? type,
+      builder: (c, setD) {
+        // Da PC: dati del corso e note a sinistra, voli a destra.
+        final desk = desktopWidth(c, max: 900);
+        final fields = <Widget>[
+          label('Tipo'),
+          AppDropdown<String>(
+            initialValue: type,
+            isDense: true,
+            items: [
+              for (final ct in _courseTypes)
+                DropdownMenuItem(value: ct, child: Text(ct)),
+            ],
+            onChanged: (v) => type = v ?? type,
+          ),
+          label('Elicottero'),
+          AppDropdown<int>(
+            initialValue: heli,
+            isDense: true,
+            items: [
+              for (final h in helis)
+                DropdownMenuItem(
+                  value: h.id,
+                  child: Text(h.code, overflow: TextOverflow.ellipsis),
                 ),
-                label('Elicottero'),
-                AppDropdown<int>(
-                  initialValue: heli,
-                  isDense: true,
-                  items: [
-                    for (final h in helis)
-                      DropdownMenuItem(
-                        value: h.id,
-                        child: Text(h.code, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: heliId != null ? null : (v) => heli = v,
-                ),
-                label('Qualifica'),
-                AppDropdown<int>(
-                  initialValue: qual,
-                  isDense: true,
-                  items: [
-                    const DropdownMenuItem(value: _qualT, child: Text('T')),
-                    for (final cap in caps)
-                      DropdownMenuItem(
-                        value: cap.id,
-                        child: Text(
-                          '${cap.code} · ${cap.name}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: lockQual
-                      ? null
-                      : (v) => setD(() => qual = v ?? qual),
-                ),
-                if (qual == _qualT) ...[
-                  label('Voli del corso (contano per le ore del semestre)'),
-                  for (var i = 0; i < hours.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 30),
-                            child: dateButton(
-                              c,
-                              dates[i],
-                              (v) => setD(() => dates[i] = v),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: HoursField(
-                              controller: hours[i],
-                              label: 'Durata volo ${i + 1}',
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 30),
-                            child: IconButton(
-                              tooltip: 'Elimina volo',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => setD(() {
-                                dates.removeAt(i);
-                                hours.removeAt(i);
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      icon: const Icon(Icons.add),
-                      label: const Text('Aggiungi volo'),
-                      onPressed: () => setD(() {
-                        dates.add(null);
-                        hours.add(TextEditingController());
-                      }),
-                    ),
+            ],
+            onChanged: heliId != null ? null : (v) => heli = v,
+          ),
+          label('Qualifica'),
+          AppDropdown<int>(
+            initialValue: qual,
+            isDense: true,
+            items: [
+              const DropdownMenuItem(value: _qualT, child: Text('T')),
+              for (final cap in caps)
+                DropdownMenuItem(
+                  value: cap.id,
+                  child: Text(
+                    '${cap.code} · ${cap.name}',
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ] else ...[
-                  label('Data corso'),
-                  dateButton(c, date, (v) => setD(() => date = v)),
-                ],
-                label('Note'),
-                TextField(
-                  controller: notes,
-                  maxLines: 2,
-                  decoration: const InputDecoration(isDense: true),
                 ),
-              ],
+            ],
+            onChanged: lockQual ? null : (v) => setD(() => qual = v ?? qual),
+          ),
+        ];
+        final flights = <Widget>[
+          if (qual == _qualT) ...[
+            label('Voli del corso (contano per le ore del semestre)'),
+            for (var i = 0; i < hours.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 30),
+                      child: dateButton(
+                        c,
+                        dates[i],
+                        (v) => setD(() => dates[i] = v),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: HoursField(
+                        controller: hours[i],
+                        label: 'Durata volo ${i + 1}',
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 30),
+                      child: IconButton(
+                        tooltip: 'Elimina volo',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => setD(() {
+                          dates.removeAt(i);
+                          hours.removeAt(i);
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Aggiungi volo'),
+                onPressed: () => setD(() {
+                  dates.add(null);
+                  hours.add(TextEditingController());
+                }),
+              ),
+            ),
+          ] else ...[
+            label('Data corso'),
+            dateButton(c, date, (v) => setD(() => date = v)),
+          ],
+        ];
+        final note = <Widget>[
+          label('Note'),
+          TextField(
+            controller: notes,
+            maxLines: 2,
+            decoration: const InputDecoration(isDense: true),
+          ),
+        ];
+        return AlertDialog(
+          title: Text(
+            'Corso volo  ·  ${user.fullName}',
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: SizedBox(
+            width: desk ?? 460,
+            child: SingleChildScrollView(
+              child: desk == null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...fields, ...flights, ...note],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 300,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [...fields, ...note],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: flights,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(false),
-            child: const Text('Annulla'),
-          ),
-          ListenableBuilder(
-            listenable: Listenable.merge(hours),
-            builder: (_, _) => FilledButton(
-              onPressed: qual != _qualT || flightsOk()
-                  ? () => Navigator.of(c).pop(true)
-                  : null,
-              child: const Text('Registra corso'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Annulla'),
             ),
-          ),
-        ],
-      ),
+            ListenableBuilder(
+              listenable: Listenable.merge(hours),
+              builder: (_, _) => FilledButton(
+                onPressed: qual != _qualT || flightsOk()
+                    ? () => Navigator.of(c).pop(true)
+                    : null,
+                child: const Text('Registra corso'),
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
   final h = heli;

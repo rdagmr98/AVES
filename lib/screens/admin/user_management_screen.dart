@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/date_range_dialog.dart';
 import '../../widgets/flight_course_dialog.dart';
+import '../../widgets/form_parts.dart';
 import '../../app.dart';
 import '../../constants/app_constants.dart';
 import '../../models/activity_models.dart';
@@ -1253,92 +1254,133 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
     );
+    // Da PC: privilegi su due colonne, data e note affiancate.
+    final desk = desktopWidth(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
-        builder: (c, setD) => AlertDialog(
-          title: Text(
-            'OJT  ·  ${_user.fullName}  ·  $heli'
-            '${cat == null ? '' : ' ${_licenseCode(cat)}'}',
-            overflow: TextOverflow.ellipsis,
-          ),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  label('Privilegi assegnati'),
-                  for (final e in plan.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
+        builder: (c, setD) {
+          final rows = [
+            for (final e in plan.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(name(e.key), overflow: TextOverflow.ellipsis),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 220,
+                      child: AppDropdown<String>(
+                        initialValue: e.value,
+                        isDense: true,
+                        isExpanded: true,
+                        items: [
+                          for (final t in ojtTypes)
+                            DropdownMenuItem(
+                              value: t,
+                              child: Text(t, overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (v) => types[e.key] = v ?? e.value,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ];
+          final dateNotes = [
+            [
+              label('Data OJT'),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event, size: 18),
+                label: Text(DateFormat('dd/MM/yyyy').format(date)),
+                onPressed: () async {
+                  final d = await showDateDialog(
+                    c,
+                    initialDate: date,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now(),
+                  );
+                  if (d != null) setD(() => date = d);
+                },
+              ),
+            ],
+            [
+              label('Note'),
+              TextField(
+                controller: notes,
+                maxLines: 2,
+                decoration: const InputDecoration(isDense: true),
+              ),
+            ],
+          ];
+          return AlertDialog(
+            title: Text(
+              'OJT  ·  ${_user.fullName}  ·  $heli'
+              '${cat == null ? '' : ' ${_licenseCode(cat)}'}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            content: SizedBox(
+              width: desk ?? 460,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    label('Privilegi assegnati'),
+                    if (desk == null)
+                      ...rows
+                    else
+                      Wrap(
+                        spacing: 16,
                         children: [
-                          Expanded(
-                            child: Text(
-                              name(e.key),
-                              overflow: TextOverflow.ellipsis,
+                          for (final r in rows)
+                            SizedBox(
+                              width: ((desk - 16) / 2).floorToDouble(),
+                              child: r,
+                            ),
+                        ],
+                      ),
+                    if (desk == null)
+                      ...dateNotes.expand((g) => g)
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 240,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: dateNotes[0],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 220,
-                            child: AppDropdown<String>(
-                              initialValue: e.value,
-                              isDense: true,
-                              isExpanded: true,
-                              items: [
-                                for (final t in ojtTypes)
-                                  DropdownMenuItem(
-                                    value: t,
-                                    child: Text(
-                                      t,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                              onChanged: (v) => types[e.key] = v ?? e.value,
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: dateNotes[1],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  label('Data OJT'),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.event, size: 18),
-                    label: Text(DateFormat('dd/MM/yyyy').format(date)),
-                    onPressed: () async {
-                      final d = await showDateDialog(
-                        c,
-                        initialDate: date,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime.now(),
-                      );
-                      if (d != null) setD(() => date = d);
-                    },
-                  ),
-                  label('Note'),
-                  TextField(
-                    controller: notes,
-                    maxLines: 2,
-                    decoration: const InputDecoration(isDense: true),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('Senza OJT'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('Registra OJT'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: const Text('Senza OJT'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(c).pop(true),
+                child: const Text('Registra OJT'),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (ok != true) return;

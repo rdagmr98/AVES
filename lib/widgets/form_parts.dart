@@ -1,6 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
+
+/// Larghezza da PC (finestra >= 900 px): 80% della finestra, al massimo [max].
+/// Null sotto i 900 px: telefono e tablet restano come prima.
+double? desktopWidth(BuildContext context, {double max = 1100}) {
+  final w = MediaQuery.sizeOf(context).width;
+  return w < 900 ? null : math.min(max, w * 0.8);
+}
 
 /// Intestazione con icona in riquadro (form e sezioni del profilo).
 class FormHeader extends StatelessWidget {
@@ -105,16 +114,33 @@ class MultiCheckList<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.itemWidth,
   });
 
   final Map<T, String> options;
   final Set<T> selected;
   final ValueChanged<Set<T>> onChanged;
 
+  /// Da PC: larghezza di ogni casella, affiancate su più colonne.
+  final double? itemWidth;
+
   @override
   Widget build(BuildContext context) {
     final picked = selected.where(options.containsKey).length;
     final all = options.isNotEmpty && picked == options.length;
+    final tiles = [
+      for (final MapEntry(:key, :value) in options.entries)
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: selected.contains(key),
+          title: Text(value, softWrap: true),
+          onChanged: (on) => onChanged(
+            on == true ? {...selected, key} : ({...selected}..remove(key)),
+          ),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -131,16 +157,13 @@ class MultiCheckList<T> extends StatelessWidget {
             ),
             onChanged: (_) => onChanged(all ? {} : options.keys.toSet()),
           ),
-        for (final MapEntry(:key, :value) in options.entries)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: selected.contains(key),
-            title: Text(value, softWrap: true),
-            onChanged: (on) => onChanged(
-              on == true ? {...selected, key} : ({...selected}..remove(key)),
-            ),
+        if (itemWidth == null)
+          ...tiles
+        else
+          Wrap(
+            children: [
+              for (final t in tiles) SizedBox(width: itemWidth, child: t),
+            ],
           ),
       ],
     );
@@ -164,6 +187,17 @@ class SaveBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final desk = desktopWidth(context);
+    final button = ElevatedButton.icon(
+      onPressed: saving ? null : onPressed,
+      icon: saving
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          : Icon(icon),
+      label: Text(label),
+    );
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.primary,
@@ -176,17 +210,15 @@ class SaveBar extends StatelessWidget {
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: ElevatedButton.icon(
-                onPressed: saving ? null : onPressed,
-                icon: saving
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2.2),
-                      )
-                    : Icon(icon),
-                label: Text(label),
-              ),
+              constraints: BoxConstraints(maxWidth: desk ?? 560),
+              // Da PC in basso a destra, allineato al bordo del contenuto.
+              child: desk == null
+                  ? button
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      heightFactor: 1,
+                      child: SizedBox(width: 320, child: button),
+                    ),
             ),
           ),
         ),

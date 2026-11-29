@@ -201,13 +201,14 @@ class _AdminPrivilegesDashboardState
     final helicopterTypes = ref.read(authProvider).helicopterTypes;
     final selected = (_goHeliIds ?? helicopterTypes.map((h) => h.id)).toSet();
     var saveAsDefault = save;
+    final desk = desktopWidth(context, max: 800);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('Elicotteri da mostrare'),
           content: SizedBox(
-            width: double.maxFinite,
+            width: desk ?? double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -234,9 +235,11 @@ class _AdminPrivilegesDashboardState
                   ),
                 ),
                 Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: helicopterTypes
+                  child: _listOrGrid(
+                    desk != null,
+                    200,
+                    48,
+                    helicopterTypes
                         .map(
                           (heli) => CheckboxListTile(
                             dense: true,
@@ -303,13 +306,14 @@ class _AdminPrivilegesDashboardState
     final helicopterTypes = ref.read(authProvider).helicopterTypes;
     final selectedHeliIds = await _loadDefaultHeliIds(helicopterTypes);
     if (!mounted) return;
+    final desk = desktopWidth(context, max: 800);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: const Text('Certifying Staff List'),
           content: SizedBox(
-            width: double.maxFinite,
+            width: desk ?? double.maxFinite,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -334,9 +338,11 @@ class _AdminPrivilegesDashboardState
                   ],
                 ),
                 Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: helicopterTypes
+                  child: _listOrGrid(
+                    desk != null,
+                    200,
+                    48,
+                    helicopterTypes
                         .map(
                           (heli) => CheckboxListTile(
                             dense: true,
@@ -1380,6 +1386,7 @@ class _AdminPrivilegesDashboardState
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final types = _userService.getActivityTypes();
+          final desk = desktopWidth(ctx, max: 1000);
           Future<void> edit(String? old) async {
             if (await _editActivityType(old)) setDialogState(() {});
           }
@@ -1387,18 +1394,16 @@ class _AdminPrivilegesDashboardState
           return AlertDialog(
             title: const Text('Tipi di attività OL'),
             content: SizedBox(
-              width: 480,
+              width: desk ?? 480,
               height: 420,
-              child: ListView(
-                children: [
-                  for (final t in types)
-                    ListTile(
-                      title: Text(t, overflow: TextOverflow.ellipsis),
-                      trailing: const Icon(Icons.edit_outlined, size: 18),
-                      onTap: () => edit(t),
-                    ),
-                ],
-              ),
+              child: _listOrGrid(desk != null, 320, 56, [
+                for (final t in types)
+                  ListTile(
+                    title: Text(t, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.edit_outlined, size: 18),
+                    onTap: () => edit(t),
+                  ),
+              ]),
             ),
             actions: [
               TextButton.icon(
@@ -1479,6 +1484,7 @@ class _AdminPrivilegesDashboardState
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final units = ref.read(authProvider).orgUnits;
+          final desk = desktopWidth(ctx, max: 1000);
           Future<void> edit(OrgUnit? unit) async {
             if (await _editOrgUnit(unit)) setDialogState(() {});
           }
@@ -1486,26 +1492,24 @@ class _AdminPrivilegesDashboardState
           return AlertDialog(
             title: const Text('Unità organizzative'),
             content: SizedBox(
-              width: 480,
+              width: desk ?? 480,
               height: 420,
-              child: ListView(
-                children: [
-                  for (final u in units)
-                    ListTile(
-                      leading: SizedBox(
-                        width: 64,
-                        child: Text(
-                          u.code,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+              child: _listOrGrid(desk != null, 320, 56, [
+                for (final u in units)
+                  ListTile(
+                    leading: SizedBox(
+                      width: 64,
+                      child: Text(
+                        u.code,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      title: Text(u.name, overflow: TextOverflow.ellipsis),
-                      trailing: const Icon(Icons.edit_outlined, size: 18),
-                      onTap: () => edit(u),
                     ),
-                ],
-              ),
+                    title: Text(u.name, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.edit_outlined, size: 18),
+                    onTap: () => edit(u),
+                  ),
+              ]),
             ),
             actions: [
               TextButton.icon(
@@ -2091,6 +2095,24 @@ class _StatCardData {
 }
 
 /// Revoca con conferma: la riga passa ad `active: false` e resta nello storico.
+/// Voci di un dialog: da PC in griglia (celle [extent] x [height]), sul
+/// telefono lista come prima.
+Widget _listOrGrid(
+  bool grid,
+  double extent,
+  double height,
+  List<Widget> children,
+) => grid
+    ? GridView(
+        shrinkWrap: true,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: extent,
+          mainAxisExtent: height,
+        ),
+        children: children,
+      )
+    : ListView(shrinkWrap: true, children: children);
+
 Future<bool> _revokePrivilege(
   BuildContext context,
   UserProfile user,
@@ -2168,125 +2190,157 @@ Future<bool> _registerOjt(
       style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
     ),
   );
+  // Da PC: campi a sinistra, privilegi su due colonne a destra.
+  final desk = desktopWidth(context, max: 1000);
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => StatefulBuilder(
-      builder: (c, setD) => AlertDialog(
-        title: Text(
-          'OJT  ·  ${user.fullName}',
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                label('Tipo'),
-                AppDropdown<String>(
-                  initialValue: type,
-                  isDense: true,
-                  items: [
-                    for (final t in ojtTypes)
-                      DropdownMenuItem(value: t, child: Text(t)),
-                  ],
-                  onChanged: (v) => setD(() => setType(v ?? type)),
+      builder: (c, setD) {
+        final fields = <Widget>[
+          label('Tipo'),
+          AppDropdown<String>(
+            initialValue: type,
+            isDense: true,
+            items: [
+              for (final t in ojtTypes)
+                DropdownMenuItem(value: t, child: Text(t)),
+            ],
+            onChanged: (v) => setD(() => setType(v ?? type)),
+          ),
+          label('Data OJT'),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.event, size: 18),
+            label: Text(DateFormat('dd/MM/yyyy').format(date)),
+            onPressed: () async {
+              final d = await showDateDialog(
+                c,
+                initialDate: date,
+                firstDate: DateTime(2000),
+                lastDate: DateTime.now(),
+              );
+              if (d != null) setD(() => date = d);
+            },
+          ),
+          label('Elicottero'),
+          AppDropdown<int>(
+            // Il tipo cambia la lista e la scelta: ricrea il campo.
+            key: ValueKey(type),
+            initialValue: heli,
+            isDense: true,
+            items: [
+              for (final h in helisFor(type))
+                DropdownMenuItem(
+                  value: h.id,
+                  child: Text(h.code, overflow: TextOverflow.ellipsis),
                 ),
-                label('Data OJT'),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.event, size: 18),
-                  label: Text(DateFormat('dd/MM/yyyy').format(date)),
-                  onPressed: () async {
-                    final d = await showDateDialog(
-                      c,
-                      initialDate: date,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now(),
-                    );
-                    if (d != null) setD(() => date = d);
-                  },
-                ),
-                label('Elicottero'),
-                AppDropdown<int>(
-                  // Il tipo cambia la lista e la scelta: ricrea il campo.
-                  key: ValueKey(type),
-                  initialValue: heli,
-                  isDense: true,
-                  items: [
-                    for (final h in helisFor(type))
-                      DropdownMenuItem(
-                        value: h.id,
-                        child: Text(h.code, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                  onChanged: heliId != null
-                      ? null
-                      : (v) => setD(() {
-                          heli = v;
-                          cat = null;
-                          selected = {};
-                        }),
-                ),
-                if (catsOn(heli).length > 1) ...[
-                  label('Categoria'),
-                  AppDropdown<int>(
-                    key: ValueKey('cat$heli'),
-                    initialValue: cat ?? 0,
-                    isDense: true,
-                    items: [
-                      const DropdownMenuItem(value: 0, child: Text('Tutte')),
-                      for (final MapEntry(:key, :value) in catsOn(heli).entries)
-                        DropdownMenuItem(value: key, child: Text(value)),
-                    ],
-                    onChanged: (v) => setD(() {
-                      cat = v == 0 ? null : v;
-                      setType(type);
-                    }),
-                  ),
-                ],
-                label('Privilegi'),
-                if (options(type, heli, cat).isEmpty)
-                  Text(
-                    switch (ojtTypes.indexOf(type)) {
-                      1 => 'Nessun privilegio scaduto.',
-                      2 => 'Tutti i privilegi sono già assegnati.',
-                      _ => 'Nessun privilegio.',
-                    },
-                    style: const TextStyle(
-                      fontStyle: FontStyle.italic,
-                      color: AppColors.textSecondary,
-                    ),
-                  )
-                else
-                  MultiCheckList<int>(
-                    options: options(type, heli, cat),
-                    selected: selected,
-                    onChanged: (ids) => setD(() => selected = ids),
-                  ),
-                label('Note'),
-                TextField(
-                  controller: notes,
-                  maxLines: 2,
-                  decoration: const InputDecoration(isDense: true),
-                ),
+            ],
+            onChanged: heliId != null
+                ? null
+                : (v) => setD(() {
+                    heli = v;
+                    cat = null;
+                    selected = {};
+                  }),
+          ),
+          if (catsOn(heli).length > 1) ...[
+            label('Categoria'),
+            AppDropdown<int>(
+              key: ValueKey('cat$heli'),
+              initialValue: cat ?? 0,
+              isDense: true,
+              items: [
+                const DropdownMenuItem(value: 0, child: Text('Tutte')),
+                for (final MapEntry(:key, :value) in catsOn(heli).entries)
+                  DropdownMenuItem(value: key, child: Text(value)),
               ],
+              onChanged: (v) => setD(() {
+                cat = v == 0 ? null : v;
+                setType(type);
+              }),
+            ),
+          ],
+        ];
+        final privileges = <Widget>[
+          label('Privilegi'),
+          if (options(type, heli, cat).isEmpty)
+            Text(
+              switch (ojtTypes.indexOf(type)) {
+                1 => 'Nessun privilegio scaduto.',
+                2 => 'Tutti i privilegi sono già assegnati.',
+                _ => 'Nessun privilegio.',
+              },
+              style: const TextStyle(
+                fontStyle: FontStyle.italic,
+                color: AppColors.textSecondary,
+              ),
+            )
+          else
+            MultiCheckList<int>(
+              options: options(type, heli, cat),
+              selected: selected,
+              onChanged: (ids) => setD(() => selected = ids),
+              itemWidth: desk == null
+                  ? null
+                  : ((desk - 324) / 2).floorToDouble(),
+            ),
+        ];
+        final note = <Widget>[
+          label('Note'),
+          TextField(
+            controller: notes,
+            maxLines: 2,
+            decoration: const InputDecoration(isDense: true),
+          ),
+        ];
+        return AlertDialog(
+          title: Text(
+            'OJT  ·  ${user.fullName}',
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: SizedBox(
+            width: desk ?? 420,
+            child: SingleChildScrollView(
+              child: desk == null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...fields, ...privileges, ...note],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 300,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [...fields, ...note],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: privileges,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(c).pop(false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: heli == null || selected.isEmpty
-                ? null
-                : () => Navigator.of(c).pop(true),
-            child: const Text('Registra OJT'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              onPressed: heli == null || selected.isEmpty
+                  ? null
+                  : () => Navigator.of(c).pop(true),
+              child: const Text('Registra OJT'),
+            ),
+          ],
+        );
+      },
     ),
   );
   final h = heli;

@@ -380,105 +380,132 @@ class _ValidateActivitiesScreenState
         builder: (c, setD) {
           final plan = ojt();
           final revoked = _revoked(r, selected);
+          // Da PC: licenza e privilegi a sinistra, OJT a destra.
+          final desk = desktopWidth(c);
+          final left = <Widget>[
+            label('Categoria licenza'),
+            AppDropdown<int?>(
+              initialValue: license,
+              isDense: true,
+              items: [
+                const DropdownMenuItem(
+                  value: null,
+                  child: Text('Nessuna'),
+                ),
+                for (final l in auth.licenseTypes)
+                  DropdownMenuItem(value: l.id, child: Text(l.code)),
+              ],
+              onChanged: (v) => setD(() => license = v),
+            ),
+            label('Privilegi'),
+            MultiCheckList<int>(
+              options: {
+                for (final p in auth.privilegeTypes) p.id: p.name,
+              },
+              selected: selected,
+              onChanged: (ids) => setD(() => selected = ids),
+              itemWidth: desk == null
+                  ? null
+                  : ((desk - 24) / 4).floorToDouble(),
+            ),
+          ];
+          final right = <Widget>[
+            if (plan.isNotEmpty) ...[
+              label('OJT'),
+              for (final e in plan.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _privName(e.key),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 220,
+                        child: AppDropdown<String>(
+                          key: ValueKey(e.key),
+                          initialValue: e.value,
+                          isDense: true,
+                          isExpanded: true,
+                          items: [
+                            for (final t in ojtTypes)
+                              DropdownMenuItem(
+                                value: t,
+                                child: Text(
+                                  t,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) =>
+                              setD(() => chosen[e.key] = v ?? e.value),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              label('Data OJT'),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event, size: 18),
+                label: Text(DateFormat('dd/MM/yyyy').format(date)),
+                onPressed: () async {
+                  final d = await showDateDialog(
+                    c,
+                    initialDate: date,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now(),
+                  );
+                  if (d != null) setD(() => date = d);
+                },
+              ),
+              label('Note'),
+              TextField(
+                controller: notes,
+                maxLines: 2,
+                decoration: const InputDecoration(isDense: true),
+              ),
+            ],
+            if (revoked.isNotEmpty) ...[
+              label('Revocati (restano nello storico)'),
+              Text(revoked.map(_privName).join(', ')),
+            ],
+          ];
           return AlertDialog(
             title: Text(
               '${r.userFullName}  ·  ${_heliCode(r.helicopterTypeId)}',
               overflow: TextOverflow.ellipsis,
             ),
             content: SizedBox(
-              width: 460,
+              width: desk ?? 460,
               child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    label('Categoria licenza'),
-                    AppDropdown<int?>(
-                      initialValue: license,
-                      isDense: true,
-                      items: [
-                        const DropdownMenuItem(
-                          value: null,
-                          child: Text('Nessuna'),
-                        ),
-                        for (final l in auth.licenseTypes)
-                          DropdownMenuItem(value: l.id, child: Text(l.code)),
-                      ],
-                      onChanged: (v) => setD(() => license = v),
-                    ),
-                    label('Privilegi'),
-                    MultiCheckList<int>(
-                      options: {
-                        for (final p in auth.privilegeTypes) p.id: p.name,
-                      },
-                      selected: selected,
-                      onChanged: (ids) => setD(() => selected = ids),
-                    ),
-                    if (plan.isNotEmpty) ...[
-                      label('OJT'),
-                      for (final e in plan.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _privName(e.key),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: 220,
-                                child: AppDropdown<String>(
-                                  key: ValueKey(e.key),
-                                  initialValue: e.value,
-                                  isDense: true,
-                                  isExpanded: true,
-                                  items: [
-                                    for (final t in ojtTypes)
-                                      DropdownMenuItem(
-                                        value: t,
-                                        child: Text(
-                                          t,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (v) =>
-                                      setD(() => chosen[e.key] = v ?? e.value),
-                                ),
-                              ),
-                            ],
+                child: desk == null
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [...left, ...right],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: left,
+                            ),
                           ),
-                        ),
-                      label('Data OJT'),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.event, size: 18),
-                        label: Text(DateFormat('dd/MM/yyyy').format(date)),
-                        onPressed: () async {
-                          final d = await showDateDialog(
-                            c,
-                            initialDate: date,
-                            firstDate: DateTime(2000),
-                            lastDate: DateTime.now(),
-                          );
-                          if (d != null) setD(() => date = d);
-                        },
+                          const SizedBox(width: 24),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: right,
+                            ),
+                          ),
+                        ],
                       ),
-                      label('Note'),
-                      TextField(
-                        controller: notes,
-                        maxLines: 2,
-                        decoration: const InputDecoration(isDense: true),
-                      ),
-                    ],
-                    if (revoked.isNotEmpty) ...[
-                      label('Revocati (restano nello storico)'),
-                      Text(revoked.map(_privName).join(', ')),
-                    ],
-                  ],
-                ),
               ),
             ),
             actions: [

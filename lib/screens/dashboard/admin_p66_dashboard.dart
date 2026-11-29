@@ -13,6 +13,7 @@ import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/date_range_dialog.dart';
+import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
 import '../../widgets/user_avatar.dart';
 
@@ -90,98 +91,116 @@ class _AdminP66DashboardState extends ConsumerState<AdminP66Dashboard> {
   };
 
   Future<void> _showUserDetail(P66UserData row) async {
+    final info = <Widget>[
+      UserAvatar(user: row.user, radius: 30),
+      const SizedBox(height: 12),
+      Text(
+        '${row.monthCount}/24 mesi · ${row.statusText}',
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          color: _borderColor(row.status),
+          fontWeight: FontWeight.bold,
+        ),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '${row.licenseTypes} · ${row.licenseNumber}',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        row.seminarStatusText,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: row.hasRequiredSeminars
+              ? const Color(0xFF27AE60)
+              : const Color(0xFFC0392B),
+          fontWeight: FontWeight.w700,
+        ),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 8),
+      Text(row.statusReason, textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      Text(
+        'Ultima attività: ${_formatDate(row.lastActivityDate)}',
+        textAlign: TextAlign.center,
+      ),
+      Text(
+        'Ultimo seminario: ${_formatDate(row.lastSeminarDate)}',
+        textAlign: TextAlign.center,
+      ),
+    ];
+    final chips = <Widget>[
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Mesi coperti (24 mesi)',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: row.coveredMonths.isEmpty
+            ? const [Chip(label: Text('Nessuna attività valida'))]
+            : row.coveredMonths
+                  .map((month) => Chip(label: Text(month)))
+                  .toList(),
+      ),
+      const SizedBox(height: 16),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Seminari validi (24 mesi)',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          if (row.validSeminars.isEmpty)
+            const Chip(label: Text('Nessun seminario valido')),
+          ...row.validSeminars.map((type) => Chip(label: Text(type))),
+          ...row.missingSeminars.map(
+            (type) => Chip(label: Text('Manca $type')),
+          ),
+        ],
+      ),
+    ];
+    // Da PC: dati a sinistra, mesi e seminari a destra.
+    final desk = desktopWidth(context, max: 1000);
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(row.user.fullName, textAlign: TextAlign.center),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                UserAvatar(user: row.user, radius: 30),
-                const SizedBox(height: 12),
-                Text(
-                  '${row.monthCount}/24 mesi · ${row.statusText}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: _borderColor(row.status),
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${row.licenseTypes} · ${row.licenseNumber}',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  row.seminarStatusText,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: row.hasRequiredSeminars
-                        ? const Color(0xFF27AE60)
-                        : const Color(0xFFC0392B),
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(row.statusReason, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                Text(
-                  'Ultima attività: ${_formatDate(row.lastActivityDate)}',
-                  textAlign: TextAlign.center,
-                ),
-                Text(
-                  'Ultimo seminario: ${_formatDate(row.lastSeminarDate)}',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Mesi coperti (24 mesi)',
-                    style: Theme.of(context).textTheme.titleSmall,
+        content: desk == null
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [...info, const SizedBox(height: 16), ...chips],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: row.coveredMonths.isEmpty
-                      ? const [Chip(label: Text('Nessuna attività valida'))]
-                      : row.coveredMonths
-                            .map((month) => Chip(label: Text(month)))
-                            .toList(),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Seminari validi (24 mesi)',
-                    style: Theme.of(context).textTheme.titleSmall,
+              )
+            : SizedBox(
+                width: desk,
+                child: SingleChildScrollView(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 320, child: Column(children: info)),
+                      const SizedBox(width: 24),
+                      Expanded(child: Column(children: chips)),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (row.validSeminars.isEmpty)
-                      const Chip(label: Text('Nessun seminario valido')),
-                    ...row.validSeminars.map((type) => Chip(label: Text(type))),
-                    ...row.missingSeminars.map(
-                      (type) => Chip(label: Text('Manca $type')),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+              ),
         actions: [
           MamlButton(
             userId: row.user.id,
