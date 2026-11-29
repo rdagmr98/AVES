@@ -4,9 +4,6 @@ class UserProfile {
   final String cognome;
   final String? username;
   final String? numeroLicenza;
-
-  /// Grado militare (es. «Serg. Magg. Ca.»), facoltativo: CSL e Annesso 1.
-  final String? grado;
   final String? email;
   final String? profilePhotoBase64;
   final int? orgUnitId;
@@ -48,7 +45,6 @@ class UserProfile {
     required this.cognome,
     this.username,
     this.numeroLicenza,
-    this.grado,
     this.email,
     this.profilePhotoBase64,
     this.orgUnitId,
@@ -94,7 +90,6 @@ class UserProfile {
       cognome: j['cognome'] as String? ?? '',
       username: j['username'] as String?,
       numeroLicenza: j['numero_licenza'] as String?,
-      grado: j['grado'] as String?,
       email: j['email'] as String?,
       profilePhotoBase64: j['profile_photo_base64'] as String?,
       orgUnitId: j['org_unit_id'] as int?,
@@ -132,7 +127,6 @@ class UserProfile {
     'cognome': cognome,
     'username': username,
     'numero_licenza': numeroLicenza,
-    'grado': grado,
     'email': email,
     'profile_photo_base64': profilePhotoBase64,
     'org_unit_id': orgUnitId,
@@ -156,7 +150,6 @@ class UserProfile {
     String? cognome,
     String? username,
     String? numeroLicenza,
-    String? grado,
     String? email,
     String? profilePhotoBase64,
     int? orgUnitId,
@@ -178,7 +171,6 @@ class UserProfile {
     cognome: cognome ?? this.cognome,
     username: username ?? this.username,
     numeroLicenza: numeroLicenza ?? this.numeroLicenza,
-    grado: grado ?? this.grado,
     email: email ?? this.email,
     profilePhotoBase64: profilePhotoBase64 ?? this.profilePhotoBase64,
     orgUnitId: orgUnitId ?? this.orgUnitId,

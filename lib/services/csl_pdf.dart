@@ -16,12 +16,10 @@ class CslRow {
     required this.helicopter,
     required this.goPrivilegeIds,
     required this.expiry,
-    this.grade = '',
   });
 
   /// Numero progressivo della persona nella sezione (ripetuto sulle sue righe).
   final int number;
-  final String grade;
   final String name;
   final String category;
   final String licenseNumber;
@@ -146,7 +144,6 @@ List<CslSection> buildCslSections({
         rows.add(
           CslRow(
             number: 0,
-            grade: user.grado ?? '',
             name: user.fullName,
             category: cat != null
                 ? catLabel(cat)
@@ -184,7 +181,6 @@ List<CslSection> buildCslSections({
             for (final r in rows)
               CslRow(
                 number: i + 1,
-                grade: r.grade,
                 name: r.name,
                 category: r.category,
                 licenseNumber: r.licenseNumber,
@@ -617,7 +613,7 @@ pw.Widget _table(
           ),
           children: [
             _headerCell('N.'),
-            _headerCell('Grado e nominativo', align: pw.Alignment.centerLeft),
+            _headerCell('Nominativo', align: pw.Alignment.centerLeft),
             _headerCell('Categoria'),
             _headerCell('Licenza'),
             _headerCell('Tipo'),
@@ -632,7 +628,7 @@ pw.Widget _table(
               : null,
           children: [
             _dataCell('${rows[r].number}', color: _muted),
-            _nameCell(rows[r].grade, rows[r].name),
+            _nameCell(rows[r].name),
             _dataCell(rows[r].category, font: medium),
             _dataCell(rows[r].licenseNumber, color: _muted),
             _dataCell(rows[r].helicopter, font: medium),
@@ -668,9 +664,9 @@ pw.Widget _headerCell(String text, {pw.Alignment align = pw.Alignment.center}) {
   );
 }
 
-/// «Grado COGNOME Nome»: grado piccolo, le parole tutte maiuscole iniziali
-/// (il cognome) in grassetto, il nome in tondo.
-pw.Widget _nameCell(String grade, String name) {
+/// «COGNOME Nome»: le parole tutte maiuscole iniziali (il cognome) in
+/// grassetto, il nome in tondo.
+pw.Widget _nameCell(String name) {
   final words = name.split(' ');
   final n = words.takeWhile((w) => w == w.toUpperCase()).length;
   return pw.Container(
@@ -681,11 +677,6 @@ pw.Widget _nameCell(String grade, String name) {
       text: pw.TextSpan(
         style: const pw.TextStyle(fontSize: 10.5, color: _ink),
         children: [
-          if (grade.isNotEmpty)
-            pw.TextSpan(
-              text: '$grade ',
-              style: const pw.TextStyle(fontSize: 9, color: _muted),
-            ),
           pw.TextSpan(
             text: words.take(n).join(' '),
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),

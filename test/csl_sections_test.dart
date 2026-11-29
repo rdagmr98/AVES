@@ -42,7 +42,7 @@ void main() {
       },
       users: [
         user('2', 'BIANCHI', 1),
-        {...user('1', 'ROSSI', 1), 'grado': 'Ten.'},
+        user('1', 'ROSSI', 1),
       ],
       licenses: [
         {'user_id': '1', 'helicopter_type_id': 1, 'license_type_id': 5},
@@ -64,7 +64,7 @@ void main() {
     ]);
     final ut = sections[0].$2.single;
     expect(ut.category, 'Ufficiale Tecnico');
-    expect((ut.grade, ut.helicopter), ('Ten.', 'RH-206C')); // designazione MDS
+    expect(ut.helicopter, 'RH-206C'); // designazione MDS
     expect(ut.expiry, DateTime(2027, 3, 7));
     final b = sections[1].$2.single; // la riga B2 senza GO non compare
     expect((b.number, b.category), (1, 'B1.3'));
