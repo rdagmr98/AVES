@@ -1,13 +1,11 @@
 import '../models/activity_models.dart';
 import '../models/reference_models.dart';
 import '../models/user_models.dart';
+import 'currency_rules.dart';
+
+export 'currency_rules.dart';
 
 enum CurrencyEventKind { assigned, revoked, restored, lost }
-
-/// Categoria di licenza (`license_type_id`) di un privilegio e di un'attività:
-/// nulla = tutte le categorie, quindi si coprono se una delle due è nulla o
-/// se coincidono (B1.3 e B2 sullo stesso privilegio hanno currency separate).
-bool catCovers(Object? a, Object? b) => a == null || b == null || a == b;
 
 /// Evento dello storico currency di un utente (timeline della scheda).
 /// [delete] elimina la riga da cui nasce (null = evento calcolato o
@@ -21,15 +19,6 @@ typedef CurrencyEvent = ({
   String? note,
   Future<void> Function()? delete,
 });
-
-/// Scadenza della currency manutentiva: [periodDays] dei criteri contati in
-/// mesi di calendario (180 = 6 mesi), come l'Annesso 1 (05/11 → 05/05); il
-/// giorno che manca nel mese diventa l'ultimo (31/08 → 28/02).
-DateTime maintenanceExpiry(DateTime last, int periodDays) {
-  final month = last.month + periodDays ~/ 30;
-  final lastDay = DateTime(last.year, month + 1, 0).day;
-  return DateTime(last.year, month, last.day > lastDay ? lastDay : last.day);
-}
 
 /// Perdite di currency ricavate dalle date delle attività: ogni intervallo
 /// oltre [periodDays] fra due attività consecutive (o fra l'ultima ed [end])

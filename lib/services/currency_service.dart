@@ -378,30 +378,19 @@ class CurrencyService {
     );
   }
 
-  /// Ultima attività validata (data fine, o data) che tiene corrente il
-  /// privilegio su quell'elicottero nella categoria [licenseTypeId] (null =
-  /// tutte, vedi [catCovers]); null = mai svolta.
+  /// Vedi [lastValidatedMaintenance].
   DateTime? lastMaintenanceDate(
     String userId,
     int helicopterTypeId,
     int privilegeTypeId, {
     int? licenseTypeId,
-  }) {
-    DateTime? last;
-    for (final a in _db.maintenanceActs) {
-      if (a['user_id'] != userId ||
-          a['is_validated'] != true ||
-          a['helicopter_type_id'] != helicopterTypeId ||
-          (a['privilege_type_id'] != null &&
-              a['privilege_type_id'] != privilegeTypeId) ||
-          !catCovers(a['license_type_id'], licenseTypeId)) {
-        continue;
-      }
-      final d = DateTime.parse((a['date_to'] ?? a['activity_date']) as String);
-      if (last == null || d.isAfter(last)) last = d;
-    }
-    return last;
-  }
+  }) => lastValidatedMaintenance(
+    _db.maintenanceActs,
+    userId,
+    helicopterTypeId,
+    privilegeTypeId,
+    licenseTypeId: licenseTypeId,
+  );
 
   /// Cancella la riga [id] (letta al momento, i getter danno copie).
   Future<void> Function() _remove(

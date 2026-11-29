@@ -12,10 +12,10 @@ import '../models/activity_models.dart';
 import '../models/reference_models.dart';
 import '../models/user_models.dart';
 import 'activity_service.dart';
-import 'currency_history.dart';
+import 'csl_pdf.dart';
 import 'currency_service.dart';
+import 'gh_db_service.dart';
 import 'p66_service.dart';
-import 'privilege_matrix_pdf.dart';
 import 'useful_days.dart';
 import 'user_service.dart';
 
@@ -161,124 +161,36 @@ class ReportService {
     );
   }
 
+  /// Certifying Staff List (Annesso 1 al MdQ): sezioni e layout puri in
+  /// `csl_pdf.dart`, gli stessi di `tool/csl.dart`.
   Future<void> downloadPrivilegeMatrix({
     int? orgUnitId,
     List<int>? helicopterTypeIds,
     int? licenseTypeId,
   }) async {
-    final users = await _userService.getAllUsers();
-    final allPrivilegeTypes = await _userService.getPrivilegeTypes();
-    allPrivilegeTypes.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-
-    // Collect user data: include all users with at least one license
-    final userDataList = <_MatrixUserData>[];
-    for (final user in users.where((u) => u.isApprovedMaint)) {
-      if (orgUnitId != null && user.orgUnitId != orgUnitId) continue;
-      final licenses = await _userService.getUserLicenses(user.id);
-      final privileges = await _userService.getUserPrivileges(user.id);
-      // Keep users with a license OR a privilege (matches dashboard logic) —
-      // a maintainer can hold GO privileges without a separate license record.
-      if (licenses.isEmpty && privileges.isEmpty) continue;
-      if (licenseTypeId != null &&
-          !licenses.any((l) => l.licenseTypeId == licenseTypeId)) {
-        continue;
-      }
-      // Keep if user has a license OR privilege for one of the filtered helicopters
-      if (helicopterTypeIds != null &&
-          helicopterTypeIds.isNotEmpty &&
-          !licenses.any(
-            (l) => helicopterTypeIds.contains(l.helicopterTypeId),
-          ) &&
-          !privileges.any(
-            (p) => helicopterTypeIds.contains(p.helicopterTypeId),
-          )) {
-        continue;
-      }
-      // GO status per (helicopter, privilege) — the matrix cell must reflect
-      // currency, not just structural privilege assignment.
-      final perPrivilegeCurrency = await _currencyService
-          .getPerPrivilegeCurrency(user.id);
-      final goPairs = perPrivilegeCurrency
-          .where((p) => !p.status.isExpired)
-          .map(
-            (p) =>
-                '${p.helicopterTypeId}_${p.privilegeTypeId}_${p.licenseTypeId}',
-          )
-          .toSet();
-      userDataList.add(
-        _MatrixUserData(
-          user: user,
-          licenses: licenses,
-          privileges: privileges,
-          goPairs: goPairs,
-        ),
-      );
-    }
-
-    // Collect helicopters from licenses (not just privileges)
-    final helicopterMap = <int, String>{};
-    for (final data in userDataList) {
-      for (final l in data.licenses) {
-        helicopterMap[l.helicopterTypeId] = l.helicopterCode;
-      }
-      for (final p in data.privileges) {
-        helicopterMap[p.helicopterTypeId] = p.helicopterCode;
-      }
-    }
-    if (helicopterTypeIds != null && helicopterTypeIds.isNotEmpty) {
-      helicopterMap.removeWhere((id, _) => !helicopterTypeIds.contains(id));
-    }
-    final sortedHelicopterIds = helicopterMap.keys.toList()
-      ..sort((a, b) => helicopterMap[a]!.compareTo(helicopterMap[b]!));
-
-    final sections = <(String, List<MatrixRow>)>[];
-    for (final heliId in sortedHelicopterIds) {
-      // Tutti gli utenti con una licenza o un privilegio su questo elicottero.
-      final tableRows = <MatrixRow>[];
-      for (final data in userDataList) {
-        final licForHeli = data.licenses
-            .where((l) => l.helicopterTypeId == heliId)
-            .toList();
-        final privsForHeli = data.privileges
-            .where((p) => p.helicopterTypeId == heliId)
-            .toList();
-        if (licForHeli.isEmpty && privsForHeli.isEmpty) continue;
-        Set<int> goIds(int? cat) => {
-          for (final p in privsForHeli)
-            if (catCovers(p.licenseTypeId, cat) &&
-                data.goPairs.contains(
-                  '${p.helicopterTypeId}_${p.privilegeTypeId}_${p.licenseTypeId}',
-                ))
-              p.privilegeTypeId,
-        };
-        void addRow(String license, int? cat) => tableRows.add(
-          MatrixRow(
-            name: data.user.fullName,
-            license: license.isEmpty ? '-' : license,
-            licenseNumber: data.user.numeroLicenza ?? '-',
-            goPrivilegeIds: goIds(cat),
-          ),
-        );
-        // Privilegi per categoria (B1.3, B2): una riga per licenza,
-        // come nell'Annesso; altrimenti una riga sola.
-        if (privsForHeli.any((p) => p.licenseTypeId != null)) {
-          for (final l in licForHeli) {
-            addRow(l.licenseCode, l.licenseTypeId);
-          }
-        } else {
-          addRow(licForHeli.map((l) => l.licenseCode).toSet().join(', '), null);
-        }
-      }
-      if (tableRows.isNotEmpty) {
-        sections.add((helicopterMap[heliId]!, tableRows));
-      }
-    }
-
+    final db = GhDbService();
+    final privilegeTypes = await _userService.getPrivilegeTypes()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final now = DateTime.now();
     Future<pw.Font> font(String name) async =>
         pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$name.ttf'));
-    final pdf = buildPrivilegeMatrixPdf(
-      privilegeTypes: allPrivilegeTypes,
-      sections: sections,
+    final pdf = buildCslPdf(
+      privilegeTypes: privilegeTypes,
+      sections: buildCslSections(
+        reference: db.referenceData,
+        users: db.users,
+        licenses: db.licenses,
+        privileges: db.privileges,
+        maintenanceActs: db.maintenanceActs,
+        periodDays:
+            (await _currencyService.getMaintenanceCriteria())?.periodDays ??
+            180,
+        now: now,
+        orgUnitId: orgUnitId,
+        helicopterTypeIds: helicopterTypeIds,
+        licenseTypeId: licenseTypeId,
+      ),
+      updatedAt: now,
       regular: await font('Regular'),
       medium: await font('Medium'),
       bold: await font('Bold'),
@@ -294,7 +206,7 @@ class ReportService {
     );
     await _save(
       pdf,
-      'certifying_staff_list_${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf',
+      'certifying_staff_list_${DateFormat('yyyyMMdd').format(now)}.pdf',
     );
   }
 
@@ -525,19 +437,4 @@ class ReportService {
     }
     return DateFormat('dd/MM/yyyy').format(date);
   }
-}
-
-class _MatrixUserData {
-  const _MatrixUserData({
-    required this.user,
-    required this.licenses,
-    required this.privileges,
-    required this.goPairs,
-  });
-
-  final UserProfile user;
-  final List<UserLicense> licenses;
-  final List<UserPrivilege> privileges;
-  // Set of 'helicopterTypeId_privilegeTypeId' pairs currently in currency (GO).
-  final Set<String> goPairs;
 }

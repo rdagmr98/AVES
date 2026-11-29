@@ -52,7 +52,8 @@ git push origin main   ← autorizzato, sempre senza chiedere
 - `activity_models.dart`: attività, ore, tipologia
 - `reference_models.dart`: elicotteri, capacità (TOB capabilities)
 
-## STATO SESSIONE — aggiornato 2026-11-21
+## STATO SESSIONE — aggiornato 2026-11-29
+- 2026-11-29 (36): Certifying Staff List = Annesso 1 del nuovo MdQ (`services/csl_pdf.dart`, puro): sezioni UT (licenza C) → U.O. → altro, N. per persona, categoria/licenza/tipo/GO/scadenza minima, header con stemma e «Pag. x di y», intestazione colonne e legenda su ogni foglio, firma Quality Manager. Una persona = blocco `Inseparable`. Regole currency pure in `currency_rules.dart`. Da riga di comando: `dart run --packages=.dart_tool/package_config.json tool/csl.dart <aves-data/db> <out.pdf>`. Mancano nel modello: grado, UT titolare/sostituto, sezioni dell'Annesso come U.O.
 - 2026-11-21 (35): attività tecniche senza privilegio (tipo «Altro»: studio manuali, ricambi, PCPA, documentazione, equipaggiamenti di missione) per tutti, validate da admin, in `useful_acts.json` (`UsefulActivity`). Contano solo per P-66 (`p66_service`) e registro D-P3-02 (`useful_days`), mai in `maintenance.json` (privilegio nullo = tutti i privilegi, rinnoverebbe la currency). Nota vault `AVES Corsi/Tecnici attività utili non privilegio P-66 2026-11-21.md`.
 - 2026-11-20 (34): Annesso 19/11, privilegi = PDF (`annesso_sync.py` revoca da solo i privilegi assenti, `aves-data` `c51752f`). Scheda elicottero admin e profilo mostrano tutte le categorie, non solo la prima licenza (`e681893`).
 - 2026-11-18 (33): matita in «Le Mie Attività» per le attività in attesa, stesse `edit*Activity` admin con `pendingOnly` (refresh + rifiuto se già validata, `e20fa7f`). Dati allineati all'Annesso 13/11 (solo Visone, `aves-data` `d45d638`). Nota vault `AVES Corsi/Tecnici modifica attività in attesa da utente 2026-11-18.md`.
