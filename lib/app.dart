@@ -241,6 +241,28 @@ class _AvesAppState extends ConsumerState<AvesApp> {
       supportedLocales: const [Locale('it')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
+      // credito dell'autore su ogni schermata, telefono e PC; non intercetta i tocchi
+      builder: (context, child) => Stack(
+        children: [
+          child!,
+          const Positioned(
+            left: 8,
+            bottom: 2,
+            child: IgnorePointer(
+              child: SafeArea(
+                top: false,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Text(
+                    'Sviluppato da Gianmarco ARDIA',
+                    style: TextStyle(fontSize: 9, color: Color(0x8CFFFFFF)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
