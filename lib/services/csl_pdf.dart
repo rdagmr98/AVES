@@ -543,7 +543,7 @@ pw.Widget _signature() {
         pw.TableRow(
           children: [
             pw.Container(
-              height: 46,
+              height: 60, // la firma digitale col timestamp intero è alta 53 pt
               color: _headBg,
               alignment: pw.Alignment.center,
               child: pw.Text(
@@ -555,7 +555,7 @@ pw.Widget _signature() {
                 ),
               ),
             ),
-            pw.SizedBox(height: 46),
+            pw.SizedBox(height: 60),
           ],
         ),
       ],
