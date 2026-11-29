@@ -955,6 +955,7 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
   late UserProfile _user;
   late String _selectedRole;
   late final TextEditingController _licenseNumberCtrl;
+  late final TextEditingController _gradoCtrl;
   bool _loading = true;
   bool _saving = false;
 
@@ -977,12 +978,14 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
     _user = widget.initialUser;
     _selectedRole = _user.role;
     _licenseNumberCtrl = TextEditingController(text: _user.numeroLicenza ?? '');
+    _gradoCtrl = TextEditingController(text: _user.grado ?? '');
     _loadData();
   }
 
   @override
   void dispose() {
     _licenseNumberCtrl.dispose();
+    _gradoCtrl.dispose();
     super.dispose();
   }
 
@@ -1388,6 +1391,7 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
       await widget.service.updateProfile(
         _user.copyWith(
           role: _selectedRole,
+          grado: _gradoCtrl.text.trim(),
           isTi: _user.isTi,
           isEtp: _user.isEtp,
           flightFitnessExpiry: _user.flightFitnessExpiry,
@@ -1761,6 +1765,15 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
                             style: Theme.of(context).textTheme.bodyMedium,
                             textAlign: TextAlign.center,
                           ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _gradoCtrl,
+                          textAlign: TextAlign.center,
+                          decoration: const InputDecoration(
+                            labelText: 'Grado (es. Serg. Magg. Ca.)',
+                            isDense: true,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         // ponytail: niente "Nessuna": copyWith non azzera orgUnitId.
                         AppDropdown<int>(

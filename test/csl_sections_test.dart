@@ -29,7 +29,7 @@ void main() {
     final sections = buildCslSections(
       reference: {
         'helicopterTypes': [
-          {'id': 1, 'code': 'UH169B', 'name': 'UH-169B'},
+          {'id': 1, 'code': 'AB206', 'name': 'AB 206'},
         ],
         'licenseTypes': [
           {'id': 3, 'code': 'B1.3', 'name': ''},
@@ -40,7 +40,10 @@ void main() {
           {'id': 1, 'code': 'SQM', 'name': 'Squadrone Mantenimento'},
         ],
       },
-      users: [user('2', 'BIANCHI', 1), user('1', 'ROSSI', 1)],
+      users: [
+        user('2', 'BIANCHI', 1),
+        {...user('1', 'ROSSI', 1), 'grado': 'Ten.'},
+      ],
       licenses: [
         {'user_id': '1', 'helicopter_type_id': 1, 'license_type_id': 5},
         {'user_id': '2', 'helicopter_type_id': 1, 'license_type_id': 3},
@@ -61,6 +64,7 @@ void main() {
     ]);
     final ut = sections[0].$2.single;
     expect(ut.category, 'Ufficiale Tecnico');
+    expect((ut.grade, ut.helicopter), ('Ten.', 'RH-206C')); // designazione MDS
     expect(ut.expiry, DateTime(2027, 3, 7));
     final b = sections[1].$2.single; // la riga B2 senza GO non compare
     expect((b.number, b.category), (1, 'B1.3'));

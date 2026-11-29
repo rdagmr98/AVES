@@ -16,10 +16,12 @@ class CslRow {
     required this.helicopter,
     required this.goPrivilegeIds,
     required this.expiry,
+    this.grade = '',
   });
 
   /// Numero progressivo della persona nella sezione (ripetuto sulle sue righe).
   final int number;
+  final String grade;
   final String name;
   final String category;
   final String licenseNumber;
@@ -144,12 +146,16 @@ List<CslSection> buildCslSections({
         rows.add(
           CslRow(
             number: 0,
+            grade: user.grado ?? '',
             name: user.fullName,
             category: cat != null
                 ? catLabel(cat)
                 : {for (final c in heliLicCats) catLabel(c)}.join(', '),
             licenseNumber: user.numeroLicenza ?? '',
-            helicopter: helis[heli]?['name'] as String? ?? '?',
+            helicopter:
+                _mds[helis[heli]?['code']] ??
+                helis[heli]?['name'] as String? ??
+                '?',
             goPrivilegeIds: {for (final p in go) p['privilege_type_id'] as int},
             expiry: go
                 .map((p) => goExpiry[p]!)
@@ -178,6 +184,7 @@ List<CslSection> buildCslSections({
             for (final r in rows)
               CslRow(
                 number: i + 1,
+                grade: r.grade,
                 name: r.name,
                 category: r.category,
                 licenseNumber: r.licenseNumber,
@@ -198,6 +205,11 @@ const _zebra = PdfColor.fromInt(0xFFF4F6F9);
 const _line = PdfColor.fromInt(0xFFCFD6E0);
 const _legendBg = PdfColor.fromInt(0xFFF8F9FB);
 const _band = PdfColor.fromInt(0xFFDCE4EF);
+
+/// Designazione MDS dell'Annesso 1 per codice tipo (`helicopterTypes.code`);
+/// i tipi assenti usano il nome dell'app.
+// ponytail: mappa fissa, campo `mds` in reference.json se i tipi cambiano.
+const _mds = {'AB206': 'RH-206C', 'UH205': 'UH-205A'};
 
 const _months = [
   'gen',
@@ -222,7 +234,7 @@ String _two(int n) => n.toString().padLeft(2, '0');
 /// Certifying Staff List = Annesso 1 al MdQ, in A4 orizzontale: un solo
 /// documento con intestazione (stemma, titolo, data, «Pag. x di y» sul
 /// totale), intestazione delle colonne e legenda ripetute su ogni foglio,
-/// sezioni come fasce nella tabella, firma del Quality Manager in fondo.
+/// sezioni come fasce nella tabella, firma del Responsabile unico in fondo.
 /// GO = quadratino blu pieno. Le righe di una persona sono un blocco unico
 /// (la fascia di sezione sta con la prima persona, la firma con l'ultima):
 /// niente titoli orfani in fondo al foglio.
@@ -539,7 +551,7 @@ pw.Widget _signature() {
               color: _headBg,
               alignment: pw.Alignment.center,
               child: pw.Text(
-                'Il Quality Manager',
+                'Il Responsabile unico',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -589,12 +601,12 @@ pw.Widget _table(
     defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
     columnWidths: {
       0: const pw.FixedColumnWidth(24),
-      1: const pw.FixedColumnWidth(162),
-      2: const pw.FixedColumnWidth(100),
-      3: const pw.FixedColumnWidth(62),
-      4: const pw.FixedColumnWidth(56),
+      1: const pw.FixedColumnWidth(202),
+      2: const pw.FixedColumnWidth(88),
+      3: const pw.FixedColumnWidth(56),
+      4: const pw.FixedColumnWidth(50),
       for (var i = 0; i < n; i++) i + 5: const pw.FlexColumnWidth(),
-      n + 5: const pw.FixedColumnWidth(70),
+      n + 5: const pw.FixedColumnWidth(68),
     },
     children: [
       if (head)
@@ -605,7 +617,7 @@ pw.Widget _table(
           ),
           children: [
             _headerCell('N.'),
-            _headerCell('Nominativo', align: pw.Alignment.centerLeft),
+            _headerCell('Grado e nominativo', align: pw.Alignment.centerLeft),
             _headerCell('Categoria'),
             _headerCell('Licenza'),
             _headerCell('Tipo'),
@@ -620,7 +632,7 @@ pw.Widget _table(
               : null,
           children: [
             _dataCell('${rows[r].number}', color: _muted),
-            _nameCell(rows[r].name),
+            _nameCell(rows[r].grade, rows[r].name),
             _dataCell(rows[r].category, font: medium),
             _dataCell(rows[r].licenseNumber, color: _muted),
             _dataCell(rows[r].helicopter, font: medium),
@@ -638,11 +650,17 @@ pw.Widget _table(
 pw.Widget _headerCell(String text, {pw.Alignment align = pw.Alignment.center}) {
   return pw.Container(
     alignment: align,
-    padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+    // Colonne dei codici strette (~25 pt): «MTM» a 9 pt ci sta con 1 pt.
+    padding: pw.EdgeInsets.fromLTRB(
+      align == pw.Alignment.centerLeft ? 6 : 1,
+      6,
+      1,
+      6,
+    ),
     child: pw.Text(
       text,
       style: pw.TextStyle(
-        fontSize: 9.5,
+        fontSize: 9,
         fontWeight: pw.FontWeight.bold,
         color: _navy,
       ),
@@ -650,9 +668,9 @@ pw.Widget _headerCell(String text, {pw.Alignment align = pw.Alignment.center}) {
   );
 }
 
-/// «COGNOME Nome»: le parole tutte maiuscole iniziali (il cognome) in
-/// grassetto, il nome in tondo.
-pw.Widget _nameCell(String name) {
+/// «Grado COGNOME Nome»: grado piccolo, le parole tutte maiuscole iniziali
+/// (il cognome) in grassetto, il nome in tondo.
+pw.Widget _nameCell(String grade, String name) {
   final words = name.split(' ');
   final n = words.takeWhile((w) => w == w.toUpperCase()).length;
   return pw.Container(
@@ -663,6 +681,11 @@ pw.Widget _nameCell(String name) {
       text: pw.TextSpan(
         style: const pw.TextStyle(fontSize: 10.5, color: _ink),
         children: [
+          if (grade.isNotEmpty)
+            pw.TextSpan(
+              text: '$grade ',
+              style: const pw.TextStyle(fontSize: 9, color: _muted),
+            ),
           pw.TextSpan(
             text: words.take(n).join(' '),
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
