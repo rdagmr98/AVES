@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app.dart';
 import '../../constants/app_constants.dart';
+import '../../models/user_models.dart';
 import '../../services/gh_db_service.dart';
 import '../../services/user_service.dart';
 import '../../widgets/aves_logo_widget.dart';
@@ -99,6 +100,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       );
     }
+  }
+
+  /// Per chi non ricorda il numero della licenza: sceglie il proprio nome e la
+  /// licenza (o lo username) si scrive da sola. Solo account già registrati.
+  Future<void> _pickUser() async {
+    try {
+      final db = GhDbService();
+      if (db.users.isEmpty) await db.init();
+    } catch (_) {}
+    final users = (await UserService().getAllUsers())
+        .where((u) => !u.isPreRegistered)
+        .toList();
+    if (!mounted) return;
+    var filtro = '';
+    final scelto = await showDialog<UserProfile>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          final q = filtro.trim().toLowerCase();
+          final lista = users
+              .where((u) => u.fullName.toLowerCase().contains(q))
+              .toList();
+          return AlertDialog(
+            title: const Text('Scegli il tuo nome'),
+            content: SizedBox(
+              width: 360,
+              height: 420,
+              child: Column(
+                children: [
+                  TextField(
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      hintText: 'Cerca per cognome',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (v) => setD(() => filtro = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: lista.isEmpty
+                        ? const Center(child: Text('Nessun utente trovato'))
+                        : ListView.builder(
+                            itemCount: lista.length,
+                            itemBuilder: (_, i) => ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.person_outline),
+                              title: Text(
+                                lista[i].fullName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () => Navigator.of(ctx).pop(lista[i]),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Annulla'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (scelto == null || !mounted) return;
+    final user = scelto.username?.trim() ?? '';
+    final login = user.isNotEmpty ? user : (scelto.numeroLicenza ?? '').trim();
+    setState(() => _usernameCtrl.text = login);
+    _passwordFocus.requestFocus();
   }
 
   Future<void> _forgotPassword() async {
@@ -300,7 +373,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   context,
                                 ).requestFocus(_passwordFocus),
                               ),
-                              const SizedBox(height: 16),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: _pickUser,
+                                  child: const Text(
+                                    'Non ricordi la licenza? Scegli il tuo nome',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
                               TextFormField(
                                 controller: _passCtrl,
                                 focusNode: _passwordFocus,
