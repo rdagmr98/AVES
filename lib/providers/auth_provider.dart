@@ -257,7 +257,10 @@ class AuthProvider extends ChangeNotifier {
   Future<void> _loadAccounts() async {
     final current = _userProfile?.id;
     _otherAccounts = [];
-    for (final id in await _authService.savedAccounts()) {
+    final linked = current == null
+        ? const <String>[]
+        : _userService.linkedAccountIds(current);
+    for (final id in {...linked, ...await _authService.savedAccounts()}) {
       if (id == current) continue;
       final p = await _userService.getUserProfile(id);
       if (p == null || !p.isActive) {

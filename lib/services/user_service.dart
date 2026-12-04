@@ -869,6 +869,16 @@ class UserService {
   /// Elicotteri che l'admin vuole vedere (GO / NO GO, matrice, notifiche
   /// privilegio scaduto): campo `view_helicopter_ids` della sua riga in
   /// users.json, così vale su ogni dispositivo. null = tutti.
+  /// Account raggiungibili da [userId] senza password su qualsiasi dispositivo
+  /// (`linked_accounts` in users.json, messo a mano: Responsabile unico ↔ admin).
+  List<String> linkedAccountIds(String userId) {
+    final user = _db.users.firstWhere(
+      (u) => u['id'] == userId,
+      orElse: () => const {},
+    );
+    return (user['linked_accounts'] as List<dynamic>? ?? const []).cast<String>();
+  }
+
   Set<int>? viewHelicopterIds(String userId) {
     final user = _db.users.firstWhere(
       (u) => u['id'] == userId,
