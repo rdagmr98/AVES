@@ -168,9 +168,10 @@ class _AvesAppState extends ConsumerState<AvesApp> {
         return defaultHome();
       }
 
-      if (location == '/dashboard' &&
-          !auth.isAdmin &&
-          auth.role != AppStrings.roleUser) {
+      // Schermate da tecnico: un admin ci arrivava col tasto indietro dopo un
+      // cambio account (cronologia del browser) e vedeva la dashboard utente.
+      const userRoutes = {'/dashboard', '/activities/add', '/activities/my', '/pta'};
+      if (userRoutes.contains(location) && auth.role != AppStrings.roleUser) {
         return defaultHome();
       }
 

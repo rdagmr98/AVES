@@ -39,6 +39,7 @@ class AuthProvider extends ChangeNotifier {
   List<UserTobCapability> _tobCapabilities = [];
   Map<String, CurrencyStatus> _currency = {};
   int _unreadNotifications = 0;
+  List<UserProfile> _otherAccounts = [];
 
   List<HelicopterType> _helicopterTypes = [];
   List<PrivilegeType> _privilegeTypes = [];
@@ -62,6 +63,9 @@ class AuthProvider extends ChangeNotifier {
   List<UserTobCapability> get tobCapabilities => _tobCapabilities;
   Map<String, CurrencyStatus> get currency => _currency;
   int get unreadNotifications => _unreadNotifications;
+
+  /// Altri account entrati su questo dispositivo, raggiungibili senza password.
+  List<UserProfile> get otherAccounts => _otherAccounts;
 
   List<HelicopterType> get helicopterTypes => _helicopterTypes;
 
@@ -107,6 +111,10 @@ class AuthProvider extends ChangeNotifier {
           // Sessione obsoleta con chiave di cifratura diversa: forza logout
           await _authService.signOut();
           _userProfile = null;
+        } else {
+          // Sessioni aperte prima del cambio account: l'account corrente entra nell'elenco.
+          await _authService.rememberAccount(userId);
+          await _loadAccounts();
         }
       }
     } catch (e) {
@@ -192,10 +200,12 @@ class AuthProvider extends ChangeNotifier {
 
       await _loadReferenceData();
       await _authService.saveSession(_userProfile!.id, _userProfile!.role);
+      await _authService.rememberAccount(_userProfile!.id);
       // ponytail: nessuno dipende dal risultato; attenderlo bloccava il login finché
       // l'utente non risponde al prompt del browser.
       unawaited(_notifService.enablePush(_userProfile!.id));
       await _loadUserData(_userProfile!.id);
+      await _loadAccounts();
       return true;
     } catch (e) {
       _error = _parseError(e);
@@ -244,9 +254,49 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> _loadAccounts() async {
+    final current = _userProfile?.id;
+    _otherAccounts = [];
+    for (final id in await _authService.savedAccounts()) {
+      if (id == current) continue;
+      final p = await _userService.getUserProfile(id);
+      if (p == null || !p.isActive) {
+        await _authService.forgetAccount(id);
+      } else {
+        _otherAccounts.add(p);
+      }
+    }
+  }
+
+  /// Passa a un altro account già entrato su questo dispositivo.
+  Future<void> switchAccount(String userId) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final p = await _userService.getUserProfile(userId);
+      if (p == null || !p.isActive) {
+        await _authService.forgetAccount(userId);
+        await _loadAccounts();
+        return;
+      }
+      await _authService.saveSession(p.id, p.role);
+      unawaited(_notifService.enablePush(p.id));
+      await _loadUserData(p.id);
+      await _loadAccounts();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// [keepAccount]: «Aggiungi account», la sessione si chiude ma l'account
+  /// resta nell'elenco del cambio account. «Esci» lo toglie.
+  Future<void> signOut({bool keepAccount = false}) async {
+    final id = _userProfile?.id;
+    if (!keepAccount && id != null) await _authService.forgetAccount(id);
     await _authService.signOut();
     _userProfile = null;
+    _otherAccounts = [];
     _licenses = [];
     _privileges = [];
     _crewAssignments = [];

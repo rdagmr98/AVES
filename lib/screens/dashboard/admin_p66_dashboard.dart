@@ -9,6 +9,7 @@ import '../../models/reference_models.dart';
 import '../../services/gh_db_service.dart';
 import '../../services/p66_service.dart';
 import '../../services/report_service.dart';
+import '../../widgets/account_menu_button.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/aves_logo_widget.dart';
@@ -460,15 +461,7 @@ class _AdminP66DashboardState extends ConsumerState<AdminP66Dashboard> {
             tooltip: 'Aggiorna dal server',
             icon: const Icon(Icons.refresh),
           ),
-          IconButton(
-            onPressed: () async {
-              await ref.read(authProvider).signOut();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
-            icon: const Icon(Icons.logout),
-          ),
+          const AccountMenuButton(),
         ],
       ),
       body: _loading

@@ -15,6 +15,7 @@ import '../../services/currency_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/web_notification_service.dart';
+import '../../widgets/account_menu_button.dart';
 import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
@@ -475,16 +476,7 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
               child: const Icon(Icons.notifications_outlined),
             ),
           ),
-          IconButton(
-            tooltip: 'Esci',
-            onPressed: () async {
-              await ref.read(authProvider).signOut();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
-            icon: const Icon(Icons.logout),
-          ),
+          const AccountMenuButton(),
         ],
       ),
       floatingActionButton: _RadialAddButton(

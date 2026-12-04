@@ -18,6 +18,7 @@ import '../../services/currency_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/report_service.dart';
 import '../../services/user_service.dart';
+import '../../widgets/account_menu_button.dart';
 import '../../widgets/activity_edit_dialog.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/app_dropdown.dart';
@@ -1825,15 +1826,7 @@ class _AdminPrivilegesDashboardState
               icon: const Icon(Icons.refresh),
             ),
           ],
-          IconButton(
-            onPressed: () async {
-              await ref.read(authProvider).signOut();
-              if (context.mounted) {
-                context.go('/login');
-              }
-            },
-            icon: const Icon(Icons.logout),
-          ),
+          const AccountMenuButton(),
         ],
       ),
       body: _loading

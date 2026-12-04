@@ -216,6 +216,29 @@ class AuthService {
     await prefs.remove('aves_session');
   }
 
+  /// Account entrati con password su questo dispositivo, per il cambio
+  /// account senza password (Responsabile unico: suo account e i due admin).
+  /// Vale quanto la sessione salvata: «Esci» toglie l'account dall'elenco.
+  Future<List<String>> savedAccounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList('aves_accounts') ?? [];
+  }
+
+  Future<void> rememberAccount(String userId) async {
+    final ids = await savedAccounts();
+    if (ids.contains(userId)) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('aves_accounts', [...ids, userId]);
+  }
+
+  Future<void> forgetAccount(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('aves_accounts', [
+      for (final id in await savedAccounts())
+        if (id != userId) id,
+    ]);
+  }
+
   Future<void> saveSession(String userId, String role) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
