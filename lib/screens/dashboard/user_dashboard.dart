@@ -256,6 +256,81 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
       );
     }
 
+    // Volo: una card sola (richiesta 6/12). Il TOB contiene la T: le sue ore
+    // valgono anche per le 3 h a semestre. TOB in regola → card TOB; TOB
+    // scaduto con le ore del semestre fatte → card T in regola con avviso
+    // «TOB NO GO»; ore del semestre mancanti → NO GO. L'MTB idem col poligono.
+    bool ok(CurrencyStatus? s) =>
+        s != null && s.hasData && !s.isExpired && !s.isSuspended;
+    // Tra due currency in regola conta quella che scade prima.
+    CurrencyStatus? first(CurrencyStatus? a, CurrencyStatus? b) =>
+        a?.expiryDate == null
+        ? b
+        : b?.expiryDate == null || !b!.expiryDate!.isBefore(a!.expiryDate!)
+        ? a
+        : b;
+    final semester = crewStatus('flight_t');
+    final fitSub = flightFitnessBlocking ? 'Idoneità scaduta' : null;
+    _CurrencyCard? flightCard;
+    if (auth.hasTobCrew) {
+      final base = crewStatus('tob_base');
+      final lostCaps = [
+        for (final cap in auth.tobCapabilities)
+          if (!ok(crewStatus(
+              'tob_${cap.helicopterTypeId}_${cap.tobCapabilityId}')))
+            cap.capabilityName,
+      ];
+      final tobOk = ok(base);
+      final shown = !ok(semester)
+          ? semester
+          : tobOk
+          ? first(semester, base)
+          : semester;
+      flightCard = _CurrencyCard(
+        title: ok(semester) && !tobOk ? 'Volo T' : 'TOB',
+        status: shown,
+        subtitle: fitSub ??
+            (ok(semester) && tobOk
+                ? 'Fascia ${tobFascia ?? '-'}'
+                : _flightSubtitle(auth.currency['flight_t'])),
+        expiry: shown?.expiryDate,
+        alert: !ok(semester) || flightFitnessBlocking
+            ? null
+            : !tobOk
+            ? 'TOB NO GO'
+            : lostCaps.isNotEmpty
+            ? '${lostCaps.join(', ')} scadut${lostCaps.length > 1 ? 'e' : 'a'}'
+            : null,
+        alertColor: tobOk ? AppColors.currencyWarning : AppColors.currencyExpired,
+        onTap: () => context.go('/activities/my?type=tob'),
+      );
+    } else if (auth.hasTCrew) {
+      flightCard = _CurrencyCard(
+        title: 'Volo T',
+        status: semester,
+        subtitle: fitSub ?? _flightSubtitle(auth.currency['flight_t']),
+        expiry: crewExpiry('flight_t'),
+        onTap: () => context.go('/activities/my?type=flight'),
+      );
+    } else if (auth.hasMdbCrew) {
+      final range = crewStatus('mtb');
+      final shown = !ok(semester)
+          ? semester
+          : !ok(range)
+          ? range
+          : first(semester, range);
+      flightCard = _CurrencyCard(
+        title: 'Mitragliere di Bordo',
+        status: shown,
+        subtitle: fitSub ??
+            (!ok(range) && ok(semester)
+                ? 'Poligono scaduto'
+                : _flightSubtitle(auth.currency['flight_t'])),
+        expiry: shown?.expiryDate,
+        onTap: () => context.go('/activities/my?type=flight'),
+      );
+    }
+
     final currencyCards = <_CurrencyCard>[
       if (hasMaintenanceAccess)
         _CurrencyCard(
@@ -265,53 +340,7 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
           expiry: _maintenanceExpiryDate(auth.currency['maintenance']),
           onTap: () => context.go('/activities/my?type=maintenance'),
         ),
-      if (auth.hasTCrew || auth.hasTobCrew || auth.hasMdbCrew)
-        _CurrencyCard(
-          title: auth.hasTCrew
-              ? 'Volo T'
-              : auth.hasTobCrew
-              ? 'Ore volo TOB'
-              : 'Ore volo MTB',
-          status: crewStatus('flight_t'),
-          subtitle: flightFitnessBlocking
-              ? 'Idoneità scaduta'
-              : _flightSubtitle(auth.currency['flight_t']),
-          expiry: crewExpiry('flight_t'),
-          onTap: () => context.go('/activities/my?type=flight'),
-        ),
-      if (auth.hasTobCrew) ...[
-        _CurrencyCard(
-          title: 'Base TOB',
-          status: crewStatus('tob_base'),
-          subtitle: flightFitnessBlocking
-              ? 'Idoneità scaduta'
-              : 'Fascia ${tobFascia ?? '-'}',
-          expiry: crewExpiry('tob_base'),
-          onTap: () => context.go('/activities/my?type=tob'),
-        ),
-        for (final cap in auth.tobCapabilities)
-          _CurrencyCard(
-            title: cap.capabilityName,
-            status: crewStatus(
-              'tob_${cap.helicopterTypeId}_${cap.tobCapabilityId}',
-            ),
-            subtitle: flightFitnessBlocking
-                ? 'Idoneità scaduta'
-                : 'TOB · ${cap.helicopterCode}',
-            expiry: crewExpiry(
-              'tob_${cap.helicopterTypeId}_${cap.tobCapabilityId}',
-            ),
-            onTap: () => context.go('/activities/my?type=tob'),
-          ),
-      ],
-      if (auth.hasMdbCrew)
-        _CurrencyCard(
-          title: 'Mitragliere di Bordo',
-          status: crewStatus('mtb'),
-          subtitle: flightFitnessBlocking ? 'Idoneità scaduta' : 'Poligono',
-          expiry: crewExpiry('mtb'),
-          onTap: () => context.go('/activities/my?type=flight'),
-        ),
+      ?flightCard,
     ];
 
     final textTheme = Theme.of(context).textTheme;
@@ -331,6 +360,8 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
         [
           for (final card in currencyCards)
             card.status?.status ?? CurrencyStatusEnum.noData,
+          if (currencyCards.any((c) => c.alert != null))
+            CurrencyStatusEnum.warning,
           if (blockingPtas.isNotEmpty) CurrencyStatusEnum.suspended,
         ].fold<CurrencyStatusEnum?>(
           null,
@@ -1035,6 +1066,8 @@ class _CurrencyCard extends StatelessWidget {
     required this.subtitle,
     required this.expiry,
     required this.onTap,
+    this.alert,
+    this.alertColor = AppColors.currencyExpired,
   });
 
   final String title;
@@ -1042,6 +1075,10 @@ class _CurrencyCard extends StatelessWidget {
   final String subtitle;
   final DateTime? expiry;
   final VoidCallback onTap;
+
+  /// Avviso su una card in regola (es. «TOB NO GO» con le ore T fatte).
+  final String? alert;
+  final Color alertColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1125,6 +1162,30 @@ class _CurrencyCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                if (alert != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: alertColor,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      alert!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
                 const Spacer(),
                 const SizedBox(height: 10),
                 SizedBox.square(
