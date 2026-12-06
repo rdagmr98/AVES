@@ -1081,160 +1081,153 @@ class _CurrencyCard extends StatelessWidget {
         : days == 0
         ? 'Scade oggi'
         : 'Scaduta da ${-days} gg';
-    // Effetto 3D: cornice piena nel colore di stato (lo stesso dell'anello
-    // avatar) con luce in alto a sinistra e ombra in basso a destra, alone
-    // colorato, ombra scura di stacco e riflesso lucido sulla metà alta.
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [
-            Color.lerp(color, Colors.white, 0.45)!,
-            color,
-            Color.lerp(color, Colors.black, 0.4)!,
-          ],
-          stops: const [0, 0.45, 1],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    // Anello grande con lo stato dentro (scelta utente 6/12, opzione B del
+    // mock): nome e motivo in alto, countdown e data sotto, tutto centrato.
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Color.lerp(AppColors.surface, color, 0.22)!,
+              AppColors.surface,
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.45),
-            blurRadius: 26,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(17.5),
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                color.withValues(alpha: 0.42),
-                color.withValues(alpha: 0.12),
-                AppColors.surface,
-              ],
-              stops: const [0, 0.5, 1],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.white.withValues(alpha: 0.14),
-                  Colors.white.withValues(alpha: 0),
-                ],
-                stops: const [0, 0.45],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: textTheme.titleSmall?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: secondary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                    const Spacer(),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              goText,
-                              style: TextStyle(
-                                color: color,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.8,
-                                height: 1,
-                                shadows: [
-                                  Shadow(
-                                    color: color.withValues(alpha: 0.8),
-                                    blurRadius: 16,
-                                  ),
-                                ],
-                              ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: secondary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const Spacer(),
+                const SizedBox(height: 10),
+                SizedBox.square(
+                  dimension: 104,
+                  child: CustomPaint(
+                    painter: _StatusRing(color, progress.clamp(0.0, 1.0)),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            goText,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                              shadows: [
+                                Shadow(
+                                  color: color.withValues(alpha: 0.6),
+                                  blurRadius: 12,
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox.square(
-                          dimension: 38,
-                          child: CircularProgressIndicator(
-                            value: progress.clamp(0.0, 1.0),
-                            strokeWidth: 5,
-                            strokeCap: StrokeCap.round,
-                            color: color,
-                            backgroundColor: color.withValues(alpha: 0.18),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                    if (date != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        countdown,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        DateFormat('d MMM yyyy', 'it').format(date),
-                        style: secondary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+                if (date != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    countdown,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: days != null && days < 30
+                          ? color
+                          : AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    DateFormat('d MMM yyyy', 'it').format(date),
+                    style: secondary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Anello di avanzamento della card GO: traccia tenue e arco con sfumatura
+/// dal colore schiarito al colore pieno.
+class _StatusRing extends CustomPainter {
+  _StatusRing(this.color, this.value);
+
+  final Color color;
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Rect.fromLTWH(5, 5, size.width - 10, size.height - 10);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      r,
+      0,
+      2 * math.pi,
+      false,
+      p..color = color.withValues(alpha: 0.18),
+    );
+    if (value <= 0) return;
+    // Colore opaco: con il shader l'alpha del colore farebbe da opacità.
+    canvas.drawArc(
+      r,
+      -math.pi / 2,
+      2 * math.pi * value,
+      false,
+      p
+        ..color = Colors.white
+        ..shader = SweepGradient(
+          colors: [Color.lerp(color, Colors.white, 0.35)!, color],
+          transform: const GradientRotation(-math.pi / 2),
+        ).createShader(r),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StatusRing old) =>
+      old.color != color || old.value != value;
 }
 
 /// Giorni di calendario tra due date (UTC: niente sorprese da ora legale).
