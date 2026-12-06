@@ -7,7 +7,6 @@ import 'gh_db_service.dart';
 import 'hours_format.dart';
 import 'pta_service.dart';
 import 'user_service.dart';
-import 'web_notification_service.dart';
 
 class CurrencyService {
   final _db = GhDbService();
@@ -1109,33 +1108,31 @@ class CurrencyService {
   ) async {
     final currency = await getFullCurrency(userId, tobCaps);
     for (final entry in currency.entries) {
+      // Il popup lo mostra solo syncUnreadSystemNotifications (o il push):
+      // mostrarlo anche qui lo duplicava.
       final status = entry.value;
-      String? message;
       if (status.isSuspended) {
-        message = await _upsertNotification(
+        await _upsertNotification(
           userId,
           'MAINTENANCE_SUSPENDED',
           status.label,
           expiry: status.expiryDate,
         );
       } else if (status.isExpired) {
-        message = await _upsertNotification(
+        await _upsertNotification(
           userId,
           _notifType(entry.key, expired: true),
           status.label,
           expiry: status.expiryDate,
         );
       } else if (status.isWarning) {
-        message = await _upsertNotification(
+        await _upsertNotification(
           userId,
           _notifType(entry.key, expired: false),
           status.label,
           daysLeft: status.daysUntilExpiry ?? 0,
           expiry: status.expiryDate,
         );
-      }
-      if (message != null) {
-        WebNotificationService.showNotification('AVES Tecnici', message);
       }
     }
 
@@ -1162,7 +1159,7 @@ class CurrencyService {
         'helicopterTypeId': privilege.helicopterTypeId,
       };
 
-      final privilegeNotification = await _upsertNotification(
+      await _upsertNotification(
         userId,
         isExpired ? 'PRIVILEGE_EXPIRED' : 'PRIVILEGE_EXPIRING',
         '${privilege.helicopterCode} · ${privilege.privilegeName} · ${isExpired ? 'scaduto' : 'in scadenza'}',
@@ -1170,12 +1167,6 @@ class CurrencyService {
         metadata: metadata,
         expiry: privilege.status.expiryDate,
       );
-      if (privilegeNotification != null) {
-        WebNotificationService.showNotification(
-          'AVES Tecnici',
-          privilegeNotification,
-        );
-      }
 
       // Elicotteri esclusi dall'admin in Opzioni: nessuna notifica per lui.
       if (adminHeliIds != null &&
@@ -1212,7 +1203,7 @@ class CurrencyService {
     return expired ? 'TOB_EXPIRED' : 'TOB_EXPIRING';
   }
 
-  Future<String?> _upsertNotification(
+  Future<void> _upsertNotification(
     String userId,
     String type,
     String label, {
@@ -1237,7 +1228,7 @@ class CurrencyService {
       message: resolvedMessage,
       episode: episode,
     )) {
-      return null;
+      return;
     }
 
     notifications.add({
@@ -1252,6 +1243,5 @@ class CurrencyService {
       'created_at': DateTime.now().toIso8601String(),
     });
     await _db.saveNotifications(notifications, fresh: true);
-    return resolvedMessage;
   }
 }

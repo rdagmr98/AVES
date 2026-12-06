@@ -190,7 +190,14 @@ class NotificationService {
   /// Chiede il permesso e sottoscrive questo browser al Web Push associandolo
   /// all'utente (idempotente: va chiamata a ogni login/avvio). Un dispositivo
   /// appartiene a un solo utente: l'ultimo che vi accede.
-  Future<void> enablePush(String userId) async {
+  Future<void> enablePush(String userId) => _subscribing = _enablePush(userId);
+
+  /// Sottoscrizione in corso: al login parte senza attesa insieme al caricamento
+  /// dei dati, e le notifiche locali mostrate prima di `pushActive` arrivavano
+  /// una seconda volta dal push.
+  static Future<void>? _subscribing;
+
+  Future<void> _enablePush(String userId) async {
     if (!await WebNotificationService.requestPermission()) return;
     final sub = await WebNotificationService.subscribe(GhConfig.vapidPublicKey);
     if (sub == null) return;
@@ -288,6 +295,10 @@ class NotificationService {
     if (unread.isEmpty) {
       return;
     }
+    // ponytail: 10 s bastano alla sottoscrizione; oltre (permesso non ancora dato) si mostrano le locali
+    await _subscribing
+        ?.timeout(const Duration(seconds: 10), onTimeout: () {})
+        .catchError((_) {});
 
     final prefs = await SharedPreferences.getInstance();
     final key = 'aves_system_notifications_seen_$userId';
