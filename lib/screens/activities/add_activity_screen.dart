@@ -63,6 +63,9 @@ const _types = [
   ),
 ];
 
+/// Chiave `type` di `/activities/my` per ogni tab: dopo l'invio si resta sul tipo inserito.
+const _typeKeys = ['maintenance', 'flight', 'tob', 'seminar', 'useful'];
+
 class AddActivityScreen extends ConsumerStatefulWidget {
   const AddActivityScreen({super.key, this.initialTab = 0});
 
@@ -354,7 +357,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
             content: Text('Seminario inviato per la validazione.'),
           ),
         );
-        context.go('/activities/my');
+        context.go('/activities/my?type=${_typeKeys[_type]}');
       }
     } catch (e) {
       if (mounted) setState(() => _saving = false);
@@ -412,7 +415,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         content: Text('Attività inserita e inviata per la validazione.'),
       ),
     );
-    context.go('/activities/my');
+    context.go('/activities/my?type=${_typeKeys[_type]}');
   }
 
   void _showMessage(String message) {

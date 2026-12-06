@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app.dart';
@@ -7,6 +8,7 @@ import '../../models/activity_models.dart';
 import '../../services/activity_service.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/activity_edit_dialog.dart';
+import '../../widgets/radial_add_button.dart';
 
 class MyActivitiesScreen extends ConsumerStatefulWidget {
   const MyActivitiesScreen({super.key, this.initialType});
@@ -132,6 +134,10 @@ class _MyActivitiesScreenState extends ConsumerState<MyActivitiesScreen>
 
     final isCompactTabs = MediaQuery.of(context).size.width < 520;
     return Scaffold(
+      floatingActionButton: RadialAddButton(
+        onSelected: (tab) => context.go('/activities/add?tab=$tab'),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       appBar: AppBar(
         title: const Text('Le Mie Attività'),
         bottom: TabBar(
@@ -386,7 +392,8 @@ class _ActivitySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(24),
+      // In basso spazio per il "+".
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
       children: [
         Card(
           child: Padding(
