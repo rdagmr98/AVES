@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/date_range_dialog.dart';
+import '../../widgets/form_parts.dart';
 import '../../app.dart';
 import '../../constants/app_constants.dart';
 import '../../models/activity_models.dart';
@@ -221,9 +222,87 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
     );
   }
 
+  Widget _ptaMenu(PtaRecord pta) => PopupMenuButton<String>(
+    onSelected: (value) {
+      switch (value) {
+        case 'edit':
+          _showCreateDialog(existing: pta);
+          break;
+        case 'close':
+          _closePta(pta);
+          break;
+        case 'delete':
+          _deletePta(pta);
+          break;
+      }
+    },
+    itemBuilder: (context) => [
+      const PopupMenuItem(value: 'edit', child: Text('Modifica PTA')),
+      if (!pta.isClosed)
+        const PopupMenuItem(value: 'close', child: Text('Chiudi PTA')),
+      const PopupMenuItem(value: 'delete', child: Text('Elimina PTA')),
+    ],
+    child: pta.isClosed
+        ? Chip(
+            label: const Text('CHIUSA'),
+            backgroundColor: Colors.grey.shade700,
+          )
+        : const Icon(Icons.more_horiz),
+  );
+
   Widget _buildPtaList() {
     if (_allPta.isEmpty) {
       return const Center(child: Text('Nessuna PTA inserita'));
+    }
+    // Da PC: tabella invece delle card una per riga.
+    if (desktopWidth(context) != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: double.infinity,
+          child: DataTable(
+            columns: const [
+              DataColumn(label: Text('N.')),
+              DataColumn(label: Text('Elicottero')),
+              DataColumn(label: Text('Titolo')),
+              DataColumn(label: Text('Emessa')),
+              DataColumn(label: Text('Prese visione validate'), numeric: true),
+              DataColumn(label: Text('')),
+            ],
+            rows: [
+              for (final pta in _allPta)
+                DataRow(
+                  cells: [
+                    DataCell(Text(pta.number)),
+                    DataCell(Text(pta.helicopterCode)),
+                    DataCell(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Text(pta.title, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                    DataCell(
+                      Text(DateFormat('dd/MM/yyyy').format(pta.issueDate)),
+                    ),
+                    DataCell(
+                      Builder(
+                        builder: (_) {
+                          final acks = _ptaService.getAcknowledgmentsForPta(
+                            pta.id!,
+                          );
+                          return Text(
+                            '${acks.where((a) => a.isValidated).length}/${acks.length}',
+                          );
+                        },
+                      ),
+                    ),
+                    DataCell(_ptaMenu(pta)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -263,39 +342,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (value) {
-                switch (value) {
-                  case 'edit':
-                    _showCreateDialog(existing: pta);
-                    break;
-                  case 'close':
-                    _closePta(pta);
-                    break;
-                  case 'delete':
-                    _deletePta(pta);
-                    break;
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'edit', child: Text('Modifica PTA')),
-                if (!pta.isClosed)
-                  const PopupMenuItem(
-                    value: 'close',
-                    child: Text('Chiudi PTA'),
-                  ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Elimina PTA'),
-                ),
-              ],
-              child: pta.isClosed
-                  ? Chip(
-                      label: const Text('CHIUSA'),
-                      backgroundColor: Colors.grey.shade700,
-                    )
-                  : const Icon(Icons.more_horiz),
-            ),
+            trailing: _ptaMenu(pta),
           ),
         );
       },
@@ -310,6 +357,67 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
     final byPta = <int, List<PtaAcknowledgment>>{};
     for (final ack in _pendingAcks) {
       byPta.putIfAbsent(ack.ptaId, () => []).add(ack);
+    }
+    if (desktopWidth(context) != null) {
+      String ptaOf(int id) {
+        final p = _allPta.where((p) => p.id == id).firstOrNull;
+        return p == null ? '?' : '${p.number} — ${p.helicopterCode}';
+      }
+
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: double.infinity,
+          child: DataTable(
+            columns: const [
+              DataColumn(label: Text('PTA')),
+              DataColumn(label: Text('Nominativo')),
+              DataColumn(label: Text('Licenza')),
+              DataColumn(label: Text('Preso visione il')),
+              DataColumn(label: Text('')),
+            ],
+            rows: [
+              for (final entry in byPta.entries)
+                for (final ack in entry.value)
+                  DataRow(
+                    cells: [
+                      DataCell(Text(ptaOf(entry.key))),
+                      DataCell(
+                        Text(
+                          ack.userFullName.isNotEmpty
+                              ? ack.userFullName
+                              : ack.userId,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          ack.userLicenza.isNotEmpty ? ack.userLicenza : '-',
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          DateFormat(
+                            'dd/MM/yyyy HH:mm',
+                          ).format(ack.acknowledgedAt),
+                        ),
+                      ),
+                      DataCell(
+                        FilledButton.icon(
+                          onPressed: () => _validateAck(ack),
+                          icon: const Icon(Icons.verified_outlined, size: 18),
+                          label: const Text('Valida'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.currencyValid,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+            ],
+          ),
+        ),
+      );
     }
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -457,60 +565,63 @@ class _CreatePtaDialogState extends ConsumerState<_CreatePtaDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.initialPta == null ? 'Nuova PTA' : 'Modifica PTA'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ignore: deprecated_member_use
-              AppDropdown<int>(
-                initialValue: _helicopterTypeId,
-                decoration: const InputDecoration(
-                  labelText: 'Elicottero *',
-                  prefixIcon: Icon(Icons.flight),
+      content: SizedBox(
+        width: desktopWidth(context, max: 640) ?? double.maxFinite,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ignore: deprecated_member_use
+                AppDropdown<int>(
+                  initialValue: _helicopterTypeId,
+                  decoration: const InputDecoration(
+                    labelText: 'Elicottero *',
+                    prefixIcon: Icon(Icons.flight),
+                  ),
+                  items: [
+                    for (final h
+                        in ref
+                            .read(authProvider)
+                            .visibleHelicopters(keep: _helicopterTypeId))
+                      DropdownMenuItem(value: h.id, child: Text(h.code)),
+                  ],
+                  onChanged: (v) => setState(() => _helicopterTypeId = v),
+                  validator: (v) => v == null ? 'Obbligatorio' : null,
                 ),
-                items: [
-                  for (final h
-                      in ref
-                          .read(authProvider)
-                          .visibleHelicopters(keep: _helicopterTypeId))
-                    DropdownMenuItem(value: h.id, child: Text(h.code)),
-                ],
-                onChanged: (v) => setState(() => _helicopterTypeId = v),
-                validator: (v) => v == null ? 'Obbligatorio' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _numberCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Numero PTA *',
-                  hintText: 'es. PTA-2025-001',
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _numberCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Numero PTA *',
+                    hintText: 'es. PTA-2025-001',
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Obbligatorio' : null,
                 ),
-                textCapitalization: TextCapitalization.characters,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Obbligatorio' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Descrizione / Titolo *',
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Descrizione / Titolo *',
+                  ),
+                  maxLines: 2,
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Obbligatorio' : null,
                 ),
-                maxLines: 2,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Obbligatorio' : null,
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today),
-                title: const Text('Data emissione'),
-                subtitle: Text(DateFormat('dd/MM/yyyy').format(_issueDate)),
-                onTap: _pickDate,
-              ),
-            ],
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today),
+                  title: const Text('Data emissione'),
+                  subtitle: Text(DateFormat('dd/MM/yyyy').format(_issueDate)),
+                  onTap: _pickDate,
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -16,6 +16,7 @@ import '../../widgets/maml_scan_panel.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/currency_badge_widget.dart';
+import '../../widgets/date_range_dialog.dart';
 import '../../widgets/form_parts.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -444,12 +445,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: value ?? now,
-            firstDate: DateTime(now.year - 10),
-            lastDate: DateTime(now.year + 20),
-          );
+          // Da PC (admin) calendario largo, da telefono quello di sistema.
+          final first = DateTime(now.year - 10), last = DateTime(now.year + 20);
+          final DateTime? picked;
+          if (desktopWidth(context) != null) {
+            picked = await showDateDialog(
+              context,
+              initialDate: value ?? now,
+              firstDate: first,
+              lastDate: last,
+              label: label,
+            );
+          } else {
+            picked = await showDatePicker(
+              context: context,
+              initialDate: value ?? now,
+              firstDate: first,
+              lastDate: last,
+            );
+          }
           if (picked != null && mounted) setState(() => onChanged(picked));
         },
         child: InputDecorator(
