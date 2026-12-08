@@ -12,6 +12,7 @@ import '../../models/activity_models.dart';
 import '../../models/user_models.dart';
 import '../../services/activity_service.dart';
 import '../../services/currency_history.dart';
+import '../../services/gh_db_service.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/hours_field.dart';
 import '../../widgets/form_parts.dart';
@@ -114,6 +115,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   int? _usefulHelicopterId;
 
   bool _saving = false;
+
+  // Inserimento guidato su mobile: passo corrente tra quelli visibili.
+  int _step = 0;
+  bool _wizard = false;
 
   @override
   void dispose() {
@@ -543,324 +548,451 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _usefulHelicopterId = null;
     }
 
-    final fields = switch (type) {
-      0 => <Widget>[
-        LabeledField(
-          label: 'Elicottero',
-          child: _HelicopterChips(
-            options: maintenanceHelicopters,
-            selected: _maintenanceHelicopterId,
-            onSelected: (id) => setState(() => _maintenanceHelicopterId = id),
-          ),
+    // Scelta a tocco: su mobile (passi) porta al passo successivo.
+    void pick(VoidCallback change) => setState(() {
+      change();
+      if (_wizard) _step++;
+    });
+    final aircraft = [
+      for (final a in GhDbService().aircraft)
+        if (a['helicopter_type_id'] == _maintenanceHelicopterId) a,
+    ];
+    final steps = switch (type) {
+      0 => <_Step>[
+        _Step(
+          'Elicottero',
+          skip: maintenanceHelicopters.length == 1,
+          ready: _maintenanceHelicopterId != null,
+          [
+            LabeledField(
+              label: 'Elicottero',
+              child: _HelicopterChips(
+                options: maintenanceHelicopters,
+                selected: _maintenanceHelicopterId,
+                onSelected: (id) => pick(() => _maintenanceHelicopterId = id),
+              ),
+            ),
+          ],
         ),
         if (_maintenanceNeedsLicense)
+          _Step('Categoria', ready: _maintenanceLicenseId != null, [
+            LabeledField(
+              label: 'Categoria',
+              child: _HelicopterChips(
+                options: maintenanceCats,
+                selected: _maintenanceLicenseId,
+                onSelected: (id) => pick(() => _maintenanceLicenseId = id),
+              ),
+            ),
+          ]),
+        _Step(
+          'Privilegi',
+          skip: filteredPrivileges.length == 1,
+          ready: _maintenancePrivilegeIds.isNotEmpty,
+          [
+            LabeledField(
+              label: 'Privilegi esercitati',
+              child: filteredPrivileges.isEmpty
+                  ? Text(
+                      _maintenanceHelicopterId == null
+                          ? 'Scegli prima l\'elicottero.'
+                          : _maintenanceNeedsLicense &&
+                                _maintenanceLicenseId == null
+                          ? 'Scegli prima la categoria.'
+                          : 'Nessun privilegio assegnato su questo elicottero.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    )
+                  : MultiCheckList<int>(
+                      options: filteredPrivileges,
+                      selected: _maintenancePrivilegeIds,
+                      onChanged: (ids) =>
+                          setState(() => _maintenancePrivilegeIds = ids),
+                    ),
+            ),
+          ],
+        ),
+        _Step('Quando', [
           LabeledField(
-            label: 'Categoria',
-            child: _HelicopterChips(
-              options: maintenanceCats,
-              selected: _maintenanceLicenseId,
-              onSelected: (id) => setState(() => _maintenanceLicenseId = id),
+            label: 'Modalità',
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                selectedBackgroundColor: AppColors.accent,
+                selectedForegroundColor: Colors.white,
+              ),
+              segments: const [
+                ButtonSegment(value: false, label: Text('Attività singola')),
+                ButtonSegment(value: true, label: Text('Ordine di lavoro')),
+              ],
+              selected: {_maintenanceIsWorkOrder},
+              onSelectionChanged: (selection) => setState(() {
+                _maintenanceIsWorkOrder = selection.first;
+                if (!_maintenanceIsWorkOrder) {
+                  _maintenanceDateFrom = null;
+                  _maintenanceDateTo = null;
+                  _maintenanceOrdLavCtrl.clear();
+                }
+              }),
             ),
           ),
-        LabeledField(
-          label: 'Privilegi esercitati',
-          child: filteredPrivileges.isEmpty
-              ? Text(
-                  _maintenanceHelicopterId == null
-                      ? 'Scegli prima l\'elicottero.'
-                      : _maintenanceNeedsLicense &&
-                            _maintenanceLicenseId == null
-                      ? 'Scegli prima la categoria.'
-                      : 'Nessun privilegio assegnato su questo elicottero.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                )
-              : MultiCheckList<int>(
-                  options: filteredPrivileges,
-                  selected: _maintenancePrivilegeIds,
-                  onChanged: (ids) =>
-                      setState(() => _maintenancePrivilegeIds = ids),
+          if (!_maintenanceIsWorkOrder)
+            LabeledField(
+              label: 'Data attività',
+              child: _DateTile(
+                date: _maintenanceDate,
+                onTap: () => _pickDate(
+                  (value) => _maintenanceDate = value,
+                  _maintenanceDate,
                 ),
-        ),
-        LabeledField(
-          label: 'Modalità',
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: AppColors.accent,
-              selectedForegroundColor: Colors.white,
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: LabeledField(
+                    label: 'Dal (inizio OL)',
+                    child: _DateTile(
+                      date: _maintenanceDateFrom,
+                      compact: true,
+                      onTap: () => _pickDate(
+                        (value) => _maintenanceDateFrom = value,
+                        _maintenanceDateFrom ?? DateTime.now(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: LabeledField(
+                    label: 'Al (fine OL)',
+                    child: _DateTile(
+                      date: _maintenanceDateTo,
+                      compact: true,
+                      onTap: () => _pickDate(
+                        (value) => _maintenanceDateTo = value,
+                        _maintenanceDateTo ??
+                            _maintenanceDateFrom ??
+                            DateTime.now(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            segments: const [
-              ButtonSegment(value: false, label: Text('Attività singola')),
-              ButtonSegment(value: true, label: Text('Ordine di lavoro')),
-            ],
-            selected: {_maintenanceIsWorkOrder},
-            onSelectionChanged: (selection) => setState(() {
-              _maintenanceIsWorkOrder = selection.first;
-              if (!_maintenanceIsWorkOrder) {
-                _maintenanceDateFrom = null;
-                _maintenanceDateTo = null;
-                _maintenanceOrdLavCtrl.clear();
-              }
-            }),
+            LabeledField(
+              label: 'Numero ordine di lavoro',
+              child: TextField(
+                controller: _maintenanceOrdLavCtrl,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.tag_rounded),
+                ),
+              ),
+            ),
+          ],
+        ]),
+        // Carrozzelle da Situazione Flotta (aves-data aircraft.json, admin in
+        // Impostazioni); fuori elenco si scrive a mano e si vede in validazione.
+        _Step('Carrozzella', [
+          LabeledField(
+            label: 'Carrozzella',
+            optional: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (aircraft.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in aircraft)
+                        ChoiceChip(
+                          label: Text('${a['carrozzella']}'),
+                          showCheckmark: false,
+                          selected:
+                              _maintenanceNumCarrCtrl.text == a['carrozzella'],
+                          onSelected: (_) => setState(() {
+                            _maintenanceNumCarrCtrl.text =
+                                '${a['carrozzella']}';
+                            _maintenanceMatricolaCtrl.text =
+                                a['matricola'] as String? ?? '';
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: _maintenanceNumCarrCtrl,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: aircraft.isEmpty
+                        ? 'Numero di carrozzella'
+                        : 'Altra, non in elenco',
+                  ),
+                ),
+              ],
+            ),
           ),
+          LabeledField(
+            label: 'Matricola militare',
+            optional: true,
+            child: TextField(
+              controller: _maintenanceMatricolaCtrl,
+              decoration: const InputDecoration(hintText: 'es. MM80588'),
+            ),
+          ),
+        ]),
+        _Step('Descrizione', [
+          LabeledField(
+            label: 'Descrizione',
+            optional: true,
+            child: TextField(
+              controller: _maintenanceDescCtrl,
+              minLines: 2,
+              maxLines: 4,
+            ),
+          ),
+        ]),
+      ],
+      1 => <_Step>[
+        _Step(
+          'Elicottero',
+          skip: flightHelicopters.length == 1,
+          ready: _flightHelicopterId != null,
+          [
+            LabeledField(
+              label: 'Elicottero',
+              child: _HelicopterChips(
+                options: flightHelicopters,
+                selected: _flightHelicopterId,
+                onSelected: (id) => pick(() => _flightHelicopterId = id),
+              ),
+            ),
+          ],
         ),
-        if (!_maintenanceIsWorkOrder)
+        _Step('Data e ore', [
+          LabeledField(
+            label: 'Data volo',
+            child: _DateTile(
+              date: _flightDate,
+              onTap: () =>
+                  _pickDate((value) => _flightDate = value, _flightDate),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: HoursField(
+              controller: _flightHoursCtrl,
+              label: 'Ore di volo',
+            ),
+          ),
+        ]),
+        _Step('Dettagli', [
+          if (isMdbFlightHelicopter)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.gps_fixed_rounded),
+                title: const Text('Attività a fuoco (Poligono)'),
+                value: _flightIsPoligono,
+                onChanged: (value) => setState(() => _flightIsPoligono = value),
+              ),
+            ),
+          LabeledField(
+            label: 'Descrizione',
+            optional: true,
+            child: TextField(
+              controller: _flightDescCtrl,
+              minLines: 2,
+              maxLines: 4,
+            ),
+          ),
+        ]),
+      ],
+      2 => <_Step>[
+        _Step(
+          'Elicottero',
+          skip: tobHelicopters.length == 1,
+          ready: _tobHelicopterId != null,
+          [
+            LabeledField(
+              label: 'Elicottero',
+              child: _HelicopterChips(
+                options: tobHelicopters,
+                selected: _tobHelicopterId,
+                onSelected: (id) => pick(() => _tobHelicopterId = id),
+              ),
+            ),
+          ],
+        ),
+        _Step('Data e ore', [
+          LabeledField(
+            label: 'Data volo',
+            child: _DateTile(
+              date: _tobDate,
+              onTap: () => _pickDate((value) => _tobDate = value, _tobDate),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: HoursField(controller: _tobHoursCtrl, label: 'Ore di volo'),
+          ),
+        ]),
+        _Step('Dettagli', [
+          LabeledField(
+            label: 'Capacità aggiuntiva',
+            optional: true,
+            child: AppDropdown<int?>(
+              key: ValueKey('tobcap$_tobHelicopterId'),
+              initialValue: _tobCapabilityId,
+              menuMaxHeight: 300,
+              items: [
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('Nessuna (solo volo)'),
+                ),
+                for (final item in filteredCapabilities)
+                  DropdownMenuItem<int?>(
+                    value: item.tobCapabilityId,
+                    child: Text(item.capabilityName),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _tobCapabilityId = value),
+            ),
+          ),
+          LabeledField(
+            label: 'Descrizione',
+            optional: true,
+            child: TextField(
+              controller: _tobDescCtrl,
+              minLines: 2,
+              maxLines: 4,
+            ),
+          ),
+        ]),
+      ],
+      3 => <_Step>[
+        _Step('Seminario', [
+          LabeledField(
+            label: 'Data seminario',
+            child: _DateTile(
+              date: _seminarDate,
+              onTap: () =>
+                  _pickDate((value) => _seminarDate = value, _seminarDate),
+            ),
+          ),
+          LabeledField(
+            label: 'Note',
+            optional: true,
+            child: TextField(
+              controller: _seminarDescCtrl,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText: 'es. Sede: CAAE Viterbo - Nr. ordine giornale ...',
+              ),
+            ),
+          ),
+        ]),
+      ],
+      4 => <_Step>[
+        _Step('Tipo', ready: _usefulKind != null, [
+          LabeledField(
+            label: 'Tipo',
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final kind in usefulActivityKinds)
+                  ChoiceChip(
+                    label: Text(kind),
+                    selected: _usefulKind == kind,
+                    showCheckmark: false,
+                    onSelected: (_) => pick(() => _usefulKind = kind),
+                  ),
+              ],
+            ),
+          ),
+        ]),
+        _Step('Data ed elicottero', [
           LabeledField(
             label: 'Data attività',
             child: _DateTile(
-              date: _maintenanceDate,
-              onTap: () => _pickDate(
-                (value) => _maintenanceDate = value,
-                _maintenanceDate,
+              date: _usefulDate,
+              onTap: () =>
+                  _pickDate((value) => _usefulDate = value, _usefulDate),
+            ),
+          ),
+          if (usefulHelicopters.isNotEmpty)
+            LabeledField(
+              label: 'Elicottero',
+              optional: true,
+              child: _HelicopterChips(
+                options: usefulHelicopters,
+                selected: _usefulHelicopterId,
+                onSelected: (id) => setState(
+                  () => _usefulHelicopterId = _usefulHelicopterId == id
+                      ? null
+                      : id,
+                ),
               ),
             ),
-          )
-        else ...[
-          Row(
-            children: [
-              Expanded(
-                child: LabeledField(
-                  label: 'Dal (inizio OL)',
-                  child: _DateTile(
-                    date: _maintenanceDateFrom,
-                    compact: true,
-                    onTap: () => _pickDate(
-                      (value) => _maintenanceDateFrom = value,
-                      _maintenanceDateFrom ?? DateTime.now(),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: LabeledField(
-                  label: 'Al (fine OL)',
-                  child: _DateTile(
-                    date: _maintenanceDateTo,
-                    compact: true,
-                    onTap: () => _pickDate(
-                      (value) => _maintenanceDateTo = value,
-                      _maintenanceDateTo ??
-                          _maintenanceDateFrom ??
-                          DateTime.now(),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        ]),
+        _Step('Descrizione', [
           LabeledField(
-            label: 'Numero ordine di lavoro',
+            label: 'Descrizione',
+            optional: true,
             child: TextField(
-              controller: _maintenanceOrdLavCtrl,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.tag_rounded),
-              ),
+              controller: _usefulDescCtrl,
+              minLines: 2,
+              maxLines: 4,
             ),
           ),
-        ],
-        LabeledField(
-          label: 'Descrizione',
-          optional: true,
-          child: TextField(
-            controller: _maintenanceDescCtrl,
-            minLines: 2,
-            maxLines: 4,
-          ),
-        ),
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: EdgeInsets.zero,
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            title: Text(
-              'Dati aggiuntivi',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            subtitle: Text(
-              'Matricola militare, num. carrozzella',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            children: [
-              LabeledField(
-                label: 'Matricola militare',
-                optional: true,
-                child: TextField(
-                  controller: _maintenanceMatricolaCtrl,
-                  decoration: const InputDecoration(hintText: 'es. MM1234'),
-                ),
-              ),
-              LabeledField(
-                label: 'Num. carrozzella',
-                optional: true,
-                child: TextField(controller: _maintenanceNumCarrCtrl),
-              ),
-            ],
-          ),
-        ),
+        ]),
+      ],
+      _ => const <_Step>[],
+    };
+
+    // Mobile: un passo alla volta (le scelte uniche si saltano); desktop:
+    // tutti i campi su due colonne come prima.
+    final desk = desktopWidth(context);
+    final visible = steps.where((s) => !s.skip).toList();
+    _wizard = desk == null && visible.length > 1;
+    final step = _step.clamp(0, visible.isEmpty ? 0 : visible.length - 1);
+    final fields = _wizard
+        ? visible[step].children
+        : [for (final s in steps) ...s.children];
+    final lastStep = !_wizard || step == visible.length - 1;
+    final recap = switch (type) {
+      0 => [
+        maintenanceHelicopters
+            .where((h) => h.id == _maintenanceHelicopterId)
+            .firstOrNull
+            ?.code,
+        maintenanceCats
+            .where((c) => c.id == _maintenanceLicenseId)
+            .firstOrNull
+            ?.code,
+        if (_maintenancePrivilegeIds.isNotEmpty)
+          _maintenancePrivilegeIds
+              .map((id) => filteredPrivileges[id])
+              .join(', '),
       ],
       1 => [
-        LabeledField(
-          label: 'Elicottero',
-          child: _HelicopterChips(
-            options: flightHelicopters,
-            selected: _flightHelicopterId,
-            onSelected: (id) => setState(() => _flightHelicopterId = id),
-          ),
-        ),
-        LabeledField(
-          label: 'Data volo',
-          child: _DateTile(
-            date: _flightDate,
-            onTap: () => _pickDate((value) => _flightDate = value, _flightDate),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: HoursField(controller: _flightHoursCtrl, label: 'Ore di volo'),
-        ),
-        if (isMdbFlightHelicopter)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.gps_fixed_rounded),
-              title: const Text('Attività a fuoco (Poligono)'),
-              value: _flightIsPoligono,
-              onChanged: (value) => setState(() => _flightIsPoligono = value),
-            ),
-          ),
-        LabeledField(
-          label: 'Descrizione',
-          optional: true,
-          child: TextField(
-            controller: _flightDescCtrl,
-            minLines: 2,
-            maxLines: 4,
-          ),
-        ),
+        flightHelicopters
+            .where((h) => h.id == _flightHelicopterId)
+            .firstOrNull
+            ?.code,
       ],
       2 => [
-        LabeledField(
-          label: 'Elicottero',
-          child: _HelicopterChips(
-            options: tobHelicopters,
-            selected: _tobHelicopterId,
-            onSelected: (id) => setState(() => _tobHelicopterId = id),
-          ),
-        ),
-        LabeledField(
-          label: 'Data volo',
-          child: _DateTile(
-            date: _tobDate,
-            onTap: () => _pickDate((value) => _tobDate = value, _tobDate),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 18),
-          child: HoursField(controller: _tobHoursCtrl, label: 'Ore di volo'),
-        ),
-        LabeledField(
-          label: 'Capacità aggiuntiva',
-          optional: true,
-          child: AppDropdown<int?>(
-            key: ValueKey('tobcap$_tobHelicopterId'),
-            initialValue: _tobCapabilityId,
-            menuMaxHeight: 300,
-            items: [
-              const DropdownMenuItem<int?>(
-                value: null,
-                child: Text('Nessuna (solo volo)'),
-              ),
-              for (final item in filteredCapabilities)
-                DropdownMenuItem<int?>(
-                  value: item.tobCapabilityId,
-                  child: Text(item.capabilityName),
-                ),
-            ],
-            onChanged: (value) => setState(() => _tobCapabilityId = value),
-          ),
-        ),
-        LabeledField(
-          label: 'Descrizione',
-          optional: true,
-          child: TextField(controller: _tobDescCtrl, minLines: 2, maxLines: 4),
-        ),
+        tobHelicopters.where((h) => h.id == _tobHelicopterId).firstOrNull?.code,
       ],
-      3 => [
-        LabeledField(
-          label: 'Data seminario',
-          child: _DateTile(
-            date: _seminarDate,
-            onTap: () =>
-                _pickDate((value) => _seminarDate = value, _seminarDate),
-          ),
-        ),
-        LabeledField(
-          label: 'Note',
-          optional: true,
-          child: TextField(
-            controller: _seminarDescCtrl,
-            minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'es. Sede: CAAE Viterbo - Nr. ordine giornale ...',
-            ),
-          ),
-        ),
-      ],
-      4 => [
-        LabeledField(
-          label: 'Tipo',
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final kind in usefulActivityKinds)
-                ChoiceChip(
-                  label: Text(kind),
-                  selected: _usefulKind == kind,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _usefulKind = kind),
-                ),
-            ],
-          ),
-        ),
-        LabeledField(
-          label: 'Data attività',
-          child: _DateTile(
-            date: _usefulDate,
-            onTap: () => _pickDate((value) => _usefulDate = value, _usefulDate),
-          ),
-        ),
-        if (usefulHelicopters.isNotEmpty)
-          LabeledField(
-            label: 'Elicottero',
-            optional: true,
-            child: _HelicopterChips(
-              options: usefulHelicopters,
-              selected: _usefulHelicopterId,
-              onSelected: (id) => setState(
-                () =>
-                    _usefulHelicopterId = _usefulHelicopterId == id ? null : id,
-              ),
-            ),
-          ),
-        LabeledField(
-          label: 'Descrizione',
-          optional: true,
-          child: TextField(
-            controller: _usefulDescCtrl,
-            minLines: 2,
-            maxLines: 4,
-          ),
-        ),
-      ],
-      _ => const <Widget>[],
-    };
+      4 => [_usefulKind],
+      _ => const <String?>[],
+    }.nonNulls.join(' · ');
 
     final submit = switch (type) {
       0 => _submitMaintenance,
@@ -872,95 +1004,155 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
 
     // Da PC: pagina larga e campi su due colonne, nell'ordine (prima la
     // sinistra dall'alto, poi la destra).
-    final desk = desktopWidth(context);
     final half = (fields.length + 1) ~/ 2;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
-        title: const Text('Nuova attività'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: desk ?? 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      for (var i = 0; i < _types.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 6),
-                        // Larghezza secondo l'etichetta: a 360 dp anche
-                        // «Manutenzione» resta a 12 px con cinque tessere.
-                        Expanded(
-                          flex: _types[i].label.length + 4,
-                          child: _TypeTile(
-                            icon: _types[i].icon,
-                            label: _types[i].label,
-                            selected: i == type,
-                            enabled: enabled[i],
-                            onTap: () => enabled[i]
-                                ? setState(() => _type = i)
-                                : _showMessage(_types[i].disabled),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FormHeader(
-                            icon: _types[type].icon,
-                            title: _types[type].title,
-                            hint: _types[type].hint,
-                          ),
-                          const SizedBox(height: 20),
-                          if (desk == null)
-                            ...fields
-                          else
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: fields.sublist(0, half),
-                                  ),
-                                ),
-                                const SizedBox(width: 24),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: fields.sublist(half),
-                                  ),
-                                ),
-                              ],
+    // Indietro del telefono: passo precedente prima di uscire.
+    return PopScope(
+      canPop: !_wizard || step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _step = step - 1);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
+          title: const Text('Nuova attività'),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: desk ?? 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        for (var i = 0; i < _types.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          // Larghezza secondo l'etichetta: a 360 dp anche
+                          // «Manutenzione» resta a 12 px con cinque tessere.
+                          Expanded(
+                            flex: _types[i].label.length + 4,
+                            child: _TypeTile(
+                              icon: _types[i].icon,
+                              label: _types[i].label,
+                              selected: i == type,
+                              enabled: enabled[i],
+                              onTap: () => enabled[i]
+                                  ? setState(() {
+                                      _type = i;
+                                      _step = 0;
+                                    })
+                                  : _showMessage(_types[i].disabled),
                             ),
+                          ),
                         ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FormHeader(
+                              icon: _types[type].icon,
+                              title: _types[type].title,
+                              hint: _types[type].hint,
+                            ),
+                            const SizedBox(height: 20),
+                            if (_wizard) ...[
+                              Row(
+                                children: [
+                                  if (step > 0)
+                                    IconButton(
+                                      tooltip: 'Passo precedente',
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                      ),
+                                      onPressed: () =>
+                                          setState(() => _step = step - 1),
+                                    ),
+                                  Expanded(
+                                    child: Text(
+                                      'Passo ${step + 1} di ${visible.length} · '
+                                      '${visible[step].title}',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              LinearProgressIndicator(
+                                value: (step + 1) / visible.length,
+                              ),
+                              if (recap.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    recap,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
+                              const SizedBox(height: 16),
+                            ],
+                            if (desk == null)
+                              ...fields
+                            else
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: fields.sublist(0, half),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 24),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: fields.sublist(half),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SaveBar(
-        label: _types[type].submit,
-        icon: Icons.send_rounded,
-        saving: _saving,
-        onPressed: () => submit(user),
+          ],
+        ),
+        bottomNavigationBar: lastStep
+            ? SaveBar(
+                label: _types[type].submit,
+                icon: Icons.send_rounded,
+                saving: _saving,
+                onPressed: () => submit(user),
+              )
+            : Opacity(
+                opacity: visible[step].ready ? 1 : 0.5,
+                child: SaveBar(
+                  label: 'Avanti',
+                  icon: Icons.arrow_forward_rounded,
+                  saving: false,
+                  onPressed: () => visible[step].ready
+                      ? setState(() => _step = step + 1)
+                      : _showMessage('Fai prima la scelta.'),
+                ),
+              ),
       ),
     );
   }
@@ -992,6 +1184,22 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     }
     return map.values.toList()..sort((a, b) => a.code.compareTo(b.code));
   }
+}
+
+/// Passo dell'inserimento guidato: [skip] = scelta già fatta da sola (unica
+/// opzione), [ready] = si può andare avanti.
+class _Step {
+  const _Step(
+    this.title,
+    this.children, {
+    this.skip = false,
+    this.ready = true,
+  });
+
+  final String title;
+  final List<Widget> children;
+  final bool skip;
+  final bool ready;
 }
 
 class _HelicopterOption {

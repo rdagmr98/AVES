@@ -53,6 +53,7 @@ class GhDbService {
     'useful_acts.json',
     'maml_scans.json',
     'timbri.json',
+    'aircraft.json',
   ];
 
   Future<void> init() async {
@@ -559,6 +560,14 @@ class GhDbService {
 
   Future<void> saveMamlScans(List<Map<String, dynamic>> data) =>
       _writeFile('maml_scans.json', data, 'aggiornamento scansioni MAML');
+
+  /// Carrozzelle per tipo `{helicopter_type_id, carrozzella, matricola}`:
+  /// prima riga da Situazione Flotta, poi le gestisce l'admin (Impostazioni).
+  List<Map<String, dynamic>> get aircraft =>
+      List<Map<String, dynamic>>.from(_getData('aircraft.json') as List? ?? []);
+
+  Future<void> saveAircraft(List<Map<String, dynamic>> data) =>
+      _writeFile('aircraft.json', data, 'aggiornamento carrozzelle');
 
   /// Registro dei timbri personali (`services/stamp_register.dart`).
   List<Map<String, dynamic>> get stampRegister =>

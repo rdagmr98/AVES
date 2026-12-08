@@ -6,6 +6,7 @@ import '../../models/activity_models.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/admin_write_pat_button.dart';
+import '../../widgets/aircraft_settings_card.dart';
 import '../../widgets/hours_field.dart';
 
 class CurrencySettingsScreen extends ConsumerStatefulWidget {
@@ -282,9 +283,12 @@ class _CurrencySettingsScreenState
                     .clamp(16.0, double.infinity),
                 vertical: 24,
               ),
-              itemCount: criteria.length,
+              itemCount: criteria.length + (auth.isAdminPriv ? 1 : 0),
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
+                if (index == criteria.length) {
+                  return const AircraftSettingsCard();
+                }
                 final c = criteria[index];
                 return Card(
                   child: ListTile(
