@@ -23,27 +23,6 @@ class StampMark extends StatelessWidget {
   );
 }
 
-/// Metà larghezza del pentagono (punta in alto, centrato in altezza, raggio
-/// [r]) all'altezza [y], in mm con l'asse y verso l'alto: lato destro.
-double _pentagonHalf(double y, double r) {
-  final dy = r * (1 - math.cos(math.pi / 5)) / 2;
-  final v = [
-    for (var i = 0; i < 5; i++)
-      (
-        r * math.cos(math.pi / 2 + i * 2 * math.pi / 5),
-        r * math.sin(math.pi / 2 + i * 2 * math.pi / 5) - dy,
-      ),
-  ];
-  var best = 0.0;
-  for (var i = 0; i < 5; i++) {
-    final (x1, y1) = v[i];
-    final (x2, y2) = v[(i + 1) % 5];
-    if (y1 == y2 || y < math.min(y1, y2) || y > math.max(y1, y2)) continue;
-    best = math.max(best, x1 + (y - y1) * (x2 - x1) / (y2 - y1));
-  }
-  return best;
-}
-
 class _StampPainter extends CustomPainter {
   _StampPainter(this.number, this.color);
 
@@ -66,9 +45,7 @@ class _StampPainter extends CustomPainter {
       final p = Path();
       for (var i = 0; i < sides; i++) {
         final a = start + i * 2 * math.pi / sides;
-        // pentagono: centrato in altezza (la punta in alto è più lontana)
-        final dy = sides == 5 ? q * (1 - math.cos(math.pi / 5)) / 2 : 0.0;
-        final o = c + Offset(q * math.cos(a), -q * math.sin(a) + dy);
+        final o = c + Offset(q * math.cos(a), -q * math.sin(a));
         i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
       }
       return p..close();
@@ -77,12 +54,8 @@ class _StampPainter extends CustomPainter {
     switch (shape) {
       case StampShape.circle:
         canvas.drawCircle(c, r, ink);
-      case StampShape.square:
-        canvas.drawRect(Rect.fromCircle(center: c, radius: r), ink);
       case StampShape.hexagon:
         canvas.drawPath(polygon(6, 0), ink);
-      case StampShape.pentagon:
-        canvas.drawPath(polygon(5, math.pi / 2), ink);
       case StampShape.octagon:
         canvas.drawPath(polygon(8, math.pi / 8), ink);
     }
@@ -92,9 +65,7 @@ class _StampPainter extends CustomPainter {
       const m = 0.9;
       return switch (shape) {
         StampShape.circle => math.sqrt(math.max(math.pow(5 - m, 2) - y * y, 0)),
-        StampShape.square => 5 - m,
         StampShape.hexagon => 5 - y.abs() / math.sqrt(3) - m * 2 / math.sqrt(3),
-        StampShape.pentagon => _pentagonHalf(y, 5 - m / math.cos(math.pi / 5)),
         StampShape.octagon => math.min(
           5 - m,
           5 + 5 * math.tan(math.pi / 8) - y.abs() - m * math.sqrt2,
@@ -106,10 +77,6 @@ class _StampPainter extends CustomPainter {
       StampShape.hexagon => [
         ('CAAE', 1.25, 1.25),
         (stampLabel(number), 2.9, -2.3),
-      ],
-      StampShape.pentagon => [
-        ('CAAE', 1.15, 0.75),
-        (stampLabel(number), 2.8, -3.05),
       ],
       _ => [('CAAE', 1.35, 1.45), (stampLabel(number), 3.4, -2.6)],
     };

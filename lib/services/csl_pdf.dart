@@ -673,16 +673,13 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
       return [
         for (var i = 0; i < n; i++)
           '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
-              '${5 - q * math.sin(start + i * 2 * math.pi / n) + (n == 5 ? r * (1 - math.cos(math.pi / 5)) / 2 : 0)}',
+              '${5 - q * math.sin(start + i * 2 * math.pi / n)}',
       ].join(' ');
     }
 
     final shape = switch (s) {
       StampShape.circle => '<circle cx="5" cy="5" r="$r"',
-      StampShape.square =>
-        '<rect x="${w / 2}" y="${w / 2}" width="${2 * r}" height="${2 * r}"',
       StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
-      StampShape.pentagon => '<polygon points="${poly(5, math.pi / 2)}"',
       StampShape.octagon => '<polygon points="${poly(8, math.pi / 8)}"',
     };
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'

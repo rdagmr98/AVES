@@ -10,8 +10,6 @@ import 'stamp_widget.dart';
 const _shapeName = {
   StampShape.hexagon: 'Esagono',
   StampShape.circle: 'Cerchio',
-  StampShape.square: 'Quadrato',
-  StampShape.pentagon: 'Pentagono',
   StampShape.octagon: 'Ottagono',
 };
 
@@ -216,7 +214,7 @@ class StampAdminSection extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final c in ['C', 'B1', 'B2', 'B1 e B2', 'A'])
+                  for (final c in ['C', 'B', 'A'])
                     if (firstFree(reg.entries, c) case final f?)
                       ActionChip(
                         avatar: StampMark(f, size: 22),

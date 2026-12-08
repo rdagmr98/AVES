@@ -20,7 +20,7 @@ void main() {
     expect(openEntriesOf(reg, 'a').map((e) => e['numero']), [1, 100]);
     expect(firstFree(reg, 'C'), 2); // restituito: si riassegna
     expect(isAnnulled(reg, 3), isTrue);
-    expect(firstFree(reg, 'B1'), 101);
-    expect(firstFree(reg, 'B2'), 500);
+    expect(firstFree(reg, 'B'), 101);
+    expect(firstFree(reg, 'A'), 900);
   });
 }

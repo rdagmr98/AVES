@@ -31,9 +31,7 @@ bool isAnnulled(List<StampEntry> reg, int n) =>
 int? firstFree(List<StampEntry> reg, String category) {
   final (a, b) = switch (category) {
     'C' => (1, 99),
-    'B1' => (100, 499),
-    'B2' => (500, 799),
-    'B1 e B2' => (800, 899),
+    'B' => (100, 899),
     _ => (900, 999),
   };
   for (var n = a; n <= b; n++) {
