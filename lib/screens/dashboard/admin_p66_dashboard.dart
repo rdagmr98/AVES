@@ -16,6 +16,7 @@ import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/date_range_dialog.dart';
 import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
+import '../../widgets/stamp_widget.dart';
 import '../../widgets/user_avatar.dart';
 
 class AdminP66Dashboard extends ConsumerStatefulWidget {
@@ -208,6 +209,7 @@ class _AdminP66DashboardState extends ConsumerState<AdminP66Dashboard> {
             name: row.user.fullName,
             canPrint: true,
           ),
+          StampButton(stamps: row.user.timbri, name: row.user.fullName),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Chiudi'),

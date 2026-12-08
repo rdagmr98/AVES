@@ -29,6 +29,7 @@ import '../../widgets/date_range_dialog.dart';
 import '../../widgets/filter_panel.dart';
 import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
+import '../../widgets/stamp_widget.dart';
 import '../../widgets/user_avatar.dart';
 
 enum _MaintenanceSortMode { status, alphabetical, lastModified, lastActivity }
@@ -3225,6 +3226,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
                     name: user.fullName,
                     canPrint: true,
                   ),
+                  StampButton(stamps: user.timbri, name: user.fullName),
                   if (email.isNotEmpty)
                     IconButton(
                       tooltip: 'Invia email',

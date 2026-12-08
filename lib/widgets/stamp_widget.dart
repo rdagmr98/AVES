@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../services/timbro.dart';
 
-/// Inchiostro del timbro disegnato (blu-nero da tampone).
-const _ink = Color(0xFF1B2A4A);
+/// Inchiostro nero, come prescrive il MdQ (P4-04).
+const _ink = Colors.black;
 
 /// Timbro personale disegnato come quello vero: forma della categoria,
 /// «CAAE» e numero. Proporzioni di `disegna_timbri.py` in decimi del lato.
@@ -116,44 +116,44 @@ class _StampPainter extends CustomPainter {
       old.number != number || old.color != color;
 }
 
-/// Pulsante col timbro (dashboard utente, in basso a sinistra come la MAML
-/// a destra): apre i timbri della persona in grande.
-class StampButton extends StatelessWidget {
-  const StampButton({super.key, required this.stamps});
-
-  final List<int> stamps;
-
-  @override
-  Widget build(BuildContext context) => FloatingActionButton(
-    heroTag: null,
-    tooltip: 'Timbro personale',
-    backgroundColor: Colors.white,
-    onPressed: () => showDialog<void>(
+/// Timbri della persona in grande, su carta bianca come l'impronta vera.
+void showStamps(BuildContext context, List<int> stamps, {String? name}) =>
+    showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          stamps.length > 1 ? 'Timbri personali' : 'Timbro personale',
+          '${stamps.length > 1 ? 'Timbri personali' : 'Timbro personale'}'
+          '${name == null ? '' : ' · $name'}',
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Wrap(
-              spacing: 24,
+              spacing: 16,
               runSpacing: 16,
               alignment: WrapAlignment.center,
               children: [
                 for (final n in stamps)
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StampMark(n, size: stamps.length > 1 ? 130 : 180),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Categoria ${stampKind(n).$1} · ${stampLabel(n)}',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StampMark(n, size: stamps.length > 1 ? 120 : 170),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Categoria ${stampKind(n).$1}',
+                          style: const TextStyle(
+                            color: Colors.black87,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -178,7 +178,48 @@ class StampButton extends StatelessWidget {
           ),
         ],
       ),
-    ),
-    child: StampMark(stamps.first, size: 42),
-  );
+    );
+
+/// Pulsante col timbro: tondo bianco nella dashboard utente (in basso a
+/// sinistra, come la MAML a destra), icona nelle schede admin. Senza timbri
+/// non compare.
+class StampButton extends StatelessWidget {
+  const StampButton({
+    super.key,
+    required this.stamps,
+    this.name,
+    this.fab = false,
+  });
+
+  final List<int> stamps;
+  final String? name;
+  final bool fab;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stamps.isEmpty) return const SizedBox.shrink();
+    void open() => showStamps(context, stamps, name: name);
+    final tooltip = stamps.length > 1 ? 'Timbri personali' : 'Timbro personale';
+    if (fab) {
+      return FloatingActionButton(
+        heroTag: null,
+        tooltip: tooltip,
+        backgroundColor: Colors.white,
+        onPressed: open,
+        child: StampMark(stamps.first, size: 42),
+      );
+    }
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: open,
+      icon: Container(
+        padding: const EdgeInsets.all(1),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+        ),
+        child: StampMark(stamps.first, size: 22),
+      ),
+    );
+  }
 }

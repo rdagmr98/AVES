@@ -540,7 +540,7 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
             Positioned(
               left: 16,
               bottom: 16,
-              child: StampButton(stamps: user.timbri),
+              child: StampButton(stamps: user.timbri, fab: true),
             ),
           // ponytail: secondo FAB nel body, lo Scaffold ne ha uno solo (il "+").
           Positioned(
