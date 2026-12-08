@@ -25,7 +25,14 @@ class ValidateActivitiesScreen extends ConsumerStatefulWidget {
       _ValidateActivitiesScreenState();
 }
 
-enum _ValidationTabType { maintenance, seminar, useful, privileges, flight, tob }
+enum _ValidationTabType {
+  maintenance,
+  seminar,
+  useful,
+  privileges,
+  flight,
+  tob,
+}
 
 class _ValidateActivitiesScreenState
     extends ConsumerState<ValidateActivitiesScreen>
@@ -388,10 +395,7 @@ class _ValidateActivitiesScreenState
               initialValue: license,
               isDense: true,
               items: [
-                const DropdownMenuItem(
-                  value: null,
-                  child: Text('Nessuna'),
-                ),
+                const DropdownMenuItem(value: null, child: Text('Nessuna')),
                 for (final l in auth.licenseTypes)
                   DropdownMenuItem(value: l.id, child: Text(l.code)),
               ],
@@ -399,9 +403,7 @@ class _ValidateActivitiesScreenState
             ),
             label('Privilegi'),
             MultiCheckList<int>(
-              options: {
-                for (final p in auth.privilegeTypes) p.id: p.name,
-              },
+              options: {for (final p in auth.privilegeTypes) p.id: p.name},
               selected: selected,
               onChanged: (ids) => setD(() => selected = ids),
               itemWidth: desk == null
@@ -435,10 +437,7 @@ class _ValidateActivitiesScreenState
                             for (final t in ojtTypes)
                               DropdownMenuItem(
                                 value: t,
-                                child: Text(
-                                  t,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                child: Text(t, overflow: TextOverflow.ellipsis),
                               ),
                           ],
                           onChanged: (v) =>

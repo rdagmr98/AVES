@@ -23,6 +23,9 @@ class UserProfile {
   /// Visita alla mansione (sorveglianza sanitaria), facoltativa.
   final DateTime? jobFitnessExpiry;
   final String? note;
+
+  /// Numeri dei timbri personali (MdQ P4-04, `services/timbro.dart`).
+  final List<int> timbri;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -60,6 +63,7 @@ class UserProfile {
     this.smiExpiry,
     this.jobFitnessExpiry,
     this.note,
+    this.timbri = const [],
     required this.createdAt,
     required this.updatedAt,
     this.isPreRegistered = false,
@@ -110,6 +114,9 @@ class UserProfile {
         j['job_fitness_expiry'] as String? ?? '',
       ),
       note: j['note'] as String?,
+      timbri: [
+        for (final t in j['timbri'] as List? ?? const []) (t as num).toInt(),
+      ],
       createdAt: DateTime.parse(
         j['created_at'] as String? ?? DateTime.now().toIso8601String(),
       ),
@@ -141,6 +148,7 @@ class UserProfile {
     'smi_expiry': smiExpiry?.toIso8601String(),
     'job_fitness_expiry': jobFitnessExpiry?.toIso8601String(),
     'note': note,
+    'timbri': timbri,
   };
 
   static const Object _sentinel = Object();
@@ -165,6 +173,7 @@ class UserProfile {
     Object? smiExpiry = _sentinel,
     Object? jobFitnessExpiry = _sentinel,
     String? note,
+    List<int>? timbri,
   }) => UserProfile(
     id: id,
     nome: nome ?? this.nome,
@@ -192,6 +201,7 @@ class UserProfile {
         ? this.jobFitnessExpiry
         : jobFitnessExpiry as DateTime?,
     note: note ?? this.note,
+    timbri: timbri ?? this.timbri,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
     isPreRegistered: isPreRegistered,

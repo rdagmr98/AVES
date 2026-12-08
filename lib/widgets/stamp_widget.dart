@@ -2,116 +2,103 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/timbro.dart';
+
 /// Inchiostro del timbro disegnato (blu-nero da tampone).
 const _ink = Color(0xFF1B2A4A);
 
-/// Timbro personale tondo disegnato come quello vero: stesse proporzioni di
-/// `disegna_timbri.py` (misure in decimi del diametro), «CAAE» sull'anello,
-/// figura e numero al centro.
+/// Timbro personale disegnato come quello vero: forma della categoria,
+/// «CAAE» e numero. Proporzioni di `disegna_timbri.py` in decimi del lato.
 class StampMark extends StatelessWidget {
-  const StampMark(this.code, {super.key, this.size = 48, this.color = _ink});
+  const StampMark(this.number, {super.key, this.size = 48, this.color = _ink});
 
-  /// Codice di `stampCode`, es. «B1 0435».
-  final String code;
+  final int number;
   final double size;
   final Color color;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _StampPainter(code, color));
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _StampPainter(number, color),
+  );
 }
 
 class _StampPainter extends CustomPainter {
-  _StampPainter(this.code, this.color);
+  _StampPainter(this.number, this.color);
 
-  final String code;
+  final int number;
   final Color color;
-
-  TextPainter _text(String s, double cap) => TextPainter(
-    text: TextSpan(
-      text: s,
-      // Roboto: altezza delle maiuscole ≈ 0,71 del corpo
-      style: TextStyle(
-        color: color,
-        fontSize: cap / 0.71,
-        fontWeight: FontWeight.w700,
-        height: 1,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
 
   @override
   void paint(Canvas canvas, Size size) {
     final k = size.width / 10;
     final c = size.center(Offset.zero);
-    final r = size.width / 2;
-    final w = 0.32 * k;
-    canvas.drawCircle(
-      c,
-      r - w / 2,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w
-        ..color = color,
-    );
-
-    // «CAAE» sull'anello, piede verso il centro
-    final h = 1.25 * k, track = 0.16 * k;
-    final rb = r - w - 0.30 * k - h;
-    final letters = [for (final ch in 'CAAE'.split('')) _text(ch, h)];
-    final arc =
-        letters.fold<double>(0, (s, t) => s + t.width) +
-        track * (letters.length - 1);
-    var acc = 0.0;
-    for (final t in letters) {
-      final th = math.pi / 2 + arc / rb / 2 - (acc + t.width / 2) / rb;
-      acc += t.width + track;
-      canvas
-        ..save()
-        ..translate(c.dx + rb * math.cos(th), c.dy - rb * math.sin(th))
-        ..rotate(math.pi / 2 - th);
-      t.paint(
-        canvas,
-        Offset(
-          -t.width / 2,
-          -t.computeDistanceToActualBaseline(TextBaseline.alphabetic),
-        ),
-      );
-      canvas.restore();
-    }
-
-    // stelline a ore 3 e 9
-    final star = Paint()..color = color;
-    for (final x in [-(rb + h / 2), rb + h / 2]) {
+    final shape = stampKind(number).$2;
+    final w = 0.45 * k, r = 5 * k - w / 2;
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeJoin = StrokeJoin.miter
+      ..color = color;
+    Path polygon(int sides, double start) {
+      final q = shape == StampShape.octagon ? r / math.cos(math.pi / 8) : r;
       final p = Path();
-      for (var i = 0; i < 10; i++) {
-        final rr = i.isEven ? 0.42 * k : 0.17 * k;
-        final a = math.pi / 2 + i * math.pi / 5;
-        final o = Offset(
-          c.dx + x + rr * math.cos(a),
-          c.dy + 0.30 * k - rr * math.sin(a),
-        );
+      for (var i = 0; i < sides; i++) {
+        final a = start + i * 2 * math.pi / sides;
+        final o = c + Offset(q * math.cos(a), -q * math.sin(a));
         i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
       }
-      canvas.drawPath(p..close(), star);
+      return p..close();
     }
 
-    // figura sopra, numero sotto, stretti in larghezza se non stanno
-    final cut = code.lastIndexOf(' ');
-    final lines = [
-      (code.substring(0, cut), 1.95 * k, 0.05 * k, rb - 0.25 * k),
-      (code.substring(cut + 1), 1.85 * k, -2.45 * k, r - w - 0.45 * k),
-    ];
-    for (final (s, cap, base, ri) in lines) {
-      final t = _text(s, cap);
-      final ymax = math.max(base.abs(), (base + cap).abs());
-      final chord =
-          2 * math.sqrt(math.max(ri * ri - ymax * ymax, 0)) - 0.35 * k;
-      final sx = math.min(1.0, chord / t.width);
+    switch (shape) {
+      case StampShape.circle:
+        canvas.drawCircle(c, r, ink);
+      case StampShape.square:
+        canvas.drawRect(Rect.fromCircle(center: c, radius: r), ink);
+      case StampShape.hexagon:
+        canvas.drawPath(polygon(6, 0), ink);
+      case StampShape.octagon:
+        canvas.drawPath(polygon(8, math.pi / 8), ink);
+    }
+
+    // metà larghezza utile all'altezza y (in mm su 10), dentro il bordo
+    double half(double y) {
+      const m = 0.9;
+      return switch (shape) {
+        StampShape.circle => math.sqrt(math.max(math.pow(5 - m, 2) - y * y, 0)),
+        StampShape.square => 5 - m,
+        StampShape.hexagon => 5 - y.abs() / math.sqrt(3) - m * 2 / math.sqrt(3),
+        StampShape.octagon => math.min(
+          5 - m,
+          5 + 5 * math.tan(math.pi / 8) - y.abs() - m * math.sqrt2,
+        ),
+      };
+    }
+
+    final lines = shape == StampShape.hexagon
+        ? [('CAAE', 1.25, 1.25), (stampLabel(number), 2.9, -2.3)]
+        : [('CAAE', 1.35, 1.45), (stampLabel(number), 3.4, -2.6)];
+    for (final (s, cap, base) in lines) {
+      final t = TextPainter(
+        text: TextSpan(
+          text: s,
+          // Roboto: altezza delle maiuscole ≈ 0,71 del corpo
+          style: TextStyle(
+            color: color,
+            fontSize: cap * k / 0.71,
+            fontWeight: FontWeight.w700,
+            letterSpacing: (s == 'CAAE' ? 0.22 : 0.10) * k,
+            height: 1,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final avail = 2 * math.min(half(base), half(base + cap)) * k;
+      final sx = math.min(1.0, avail / t.width);
       canvas
         ..save()
-        ..translate(c.dx, c.dy - base)
+        ..translate(c.dx, c.dy - base * k)
         ..scale(sx, 1);
       t.paint(
         canvas,
@@ -126,50 +113,59 @@ class _StampPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StampPainter old) =>
-      old.code != code || old.color != color;
+      old.number != number || old.color != color;
 }
 
-/// Pulsante tondo col timbro (dashboard utente, in basso a sinistra come la
-/// MAML a destra): apre il timbro in grande.
+/// Pulsante col timbro (dashboard utente, in basso a sinistra come la MAML
+/// a destra): apre i timbri della persona in grande.
 class StampButton extends StatelessWidget {
-  const StampButton({super.key, required this.code});
+  const StampButton({super.key, required this.stamps});
 
-  final String code;
+  final List<int> stamps;
 
   @override
   Widget build(BuildContext context) => FloatingActionButton(
     heroTag: null,
-    tooltip: 'Timbro personale $code',
+    tooltip: 'Timbro personale',
     backgroundColor: Colors.white,
     onPressed: () => showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Timbro personale'),
+        title: Text(
+          stamps.length > 1 ? 'Timbri personali' : 'Timbro personale',
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: StampMark(code, size: 200),
+            Wrap(
+              spacing: 24,
+              runSpacing: 16,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final n in stamps)
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StampMark(n, size: stamps.length > 1 ? 130 : 180),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Categoria ${stampKind(n).$1} · ${stampLabel(n)}',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+              ],
             ),
             const SizedBox(height: 16),
-            Text(
-              code,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
             const SizedBox(
-              width: 300,
+              width: 320,
               child: Text(
-                'Tondo da 10 mm. Si appone accanto alla firma, solo su '
-                'carta, e vale per i privilegi in corso nella Certifying '
-                'Staff List (MdQ, P4-04).',
+                'Si appone accanto alla firma, solo su carta, e vale per i '
+                'privilegi in corso nella Certifying Staff List. Si '
+                'restituisce al Quality Manager alla revoca, al '
+                'trasferimento o al congedo; lo smarrimento si segnala '
+                'subito (MdQ, P4-04).',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -183,6 +179,6 @@ class StampButton extends StatelessWidget {
         ],
       ),
     ),
-    child: StampMark(code, size: 44),
+    child: StampMark(stamps.first, size: 42),
   );
 }

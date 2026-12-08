@@ -19,7 +19,6 @@ import '../../widgets/account_menu_button.dart';
 import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
-import '../../services/timbro.dart';
 import '../../widgets/stamp_widget.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/notification_panel_widget.dart';
@@ -537,12 +536,12 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
             ),
           ),
           // Timbro personale (MdQ P4-04) a sinistra, come la MAML a destra.
-          if (stampCode([
-                for (final l in auth.licenses)
-                  if (l.active) l.licenseCode,
-              ], user.numeroLicenza)
-              case final stamp?)
-            Positioned(left: 16, bottom: 16, child: StampButton(code: stamp)),
+          if (user.timbri.isNotEmpty)
+            Positioned(
+              left: 16,
+              bottom: 16,
+              child: StampButton(stamps: user.timbri),
+            ),
           // ponytail: secondo FAB nel body, lo Scaffold ne ha uno solo (il "+").
           Positioned(
             right: 16,

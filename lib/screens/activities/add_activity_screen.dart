@@ -538,8 +538,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           code: p.helicopterCode,
           name: p.helicopterName,
         ),
-    }.values.toList()
-      ..sort((a, b) => a.code.compareTo(b.code));
+    }.values.toList()..sort((a, b) => a.code.compareTo(b.code));
     if (!usefulHelicopters.any((h) => h.id == _usefulHelicopterId)) {
       _usefulHelicopterId = null;
     }
@@ -834,8 +833,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           label: 'Data attività',
           child: _DateTile(
             date: _usefulDate,
-            onTap: () =>
-                _pickDate((value) => _usefulDate = value, _usefulDate),
+            onTap: () => _pickDate((value) => _usefulDate = value, _usefulDate),
           ),
         ),
         if (usefulHelicopters.isNotEmpty)
@@ -846,8 +844,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
               options: usefulHelicopters,
               selected: _usefulHelicopterId,
               onSelected: (id) => setState(
-                () => _usefulHelicopterId =
-                    _usefulHelicopterId == id ? null : id,
+                () =>
+                    _usefulHelicopterId = _usefulHelicopterId == id ? null : id,
               ),
             ),
           ),

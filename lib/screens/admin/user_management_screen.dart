@@ -13,7 +13,9 @@ import '../../models/reference_models.dart';
 import '../../models/user_models.dart';
 import '../../services/activity_service.dart';
 import '../../services/currency_history.dart';
+import '../../services/gh_db_service.dart';
 import '../../services/password_reset.dart';
+import '../../services/timbro.dart';
 import '../../services/user_service.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/maml_scan_panel.dart';
@@ -956,6 +958,7 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
   late UserProfile _user;
   late String _selectedRole;
   late final TextEditingController _licenseNumberCtrl;
+  late final TextEditingController _stampsCtrl;
   bool _loading = true;
   bool _saving = false;
 
@@ -978,12 +981,16 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
     _user = widget.initialUser;
     _selectedRole = _user.role;
     _licenseNumberCtrl = TextEditingController(text: _user.numeroLicenza ?? '');
+    _stampsCtrl = TextEditingController(
+      text: _user.timbri.map(stampLabel).join(' '),
+    );
     _loadData();
   }
 
   @override
   void dispose() {
     _licenseNumberCtrl.dispose();
+    _stampsCtrl.dispose();
     super.dispose();
   }
 
@@ -1425,6 +1432,24 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
           _user = updatedUser;
           _licenseNumberCtrl.text = updatedUser.numeroLicenza ?? '';
         }
+        // Timbri personali (MdQ P4-04): riassegnabili, mai due titolari attivi.
+        final stamps = parseStamps(_stampsCtrl.text);
+        if (stamps == null) {
+          throw Exception('Timbri: numeri da 001 a 999, separati da spazi');
+        }
+        final taken = {
+          for (final u in GhDbService().users)
+            if (u['id'] != _user.id && u['is_active'] != false)
+              for (final n in u['timbri'] as List? ?? const [])
+                (n as num).toInt(),
+        };
+        final clash = stamps.where(taken.contains);
+        if (clash.isNotEmpty) {
+          throw Exception(
+            'Timbro ${stampLabel(clash.first)} già assegnato a un altro utente',
+          );
+        }
+        _user = _user.copyWith(timbri: stamps);
       }
 
       await widget.service.updateProfile(
@@ -1803,6 +1828,20 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
                             style: Theme.of(context).textTheme.bodyMedium,
                             textAlign: TextAlign.center,
                           ),
+                        if (canEditLicenseNumber) ...[
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: _stampsCtrl,
+                            textAlign: TextAlign.center,
+                            decoration: const InputDecoration(
+                              labelText: 'Timbri personali (numeri)',
+                              helperText:
+                                  '001-099 C esagono · 100-499 B1 cerchio · '
+                                  '500-899 B2 quadrato · 900-999 A ottagono',
+                              isDense: true,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         // ponytail: niente "Nessuna": copyWith non azzera orgUnitId.
                         AppDropdown<int>(

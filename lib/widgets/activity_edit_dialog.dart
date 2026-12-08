@@ -209,12 +209,10 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
                     }, (v) => activityType = v),
                   if (helicopters != null)
                     line([
-                      dropdown<int?>(
-                        'Elicottero',
-                        heliId,
-                        {if (helicopterOptional) null: 'Nessuno', ...helicopters},
-                        (v) => heliId = v,
-                      ),
+                      dropdown<int?>('Elicottero', heliId, {
+                        if (helicopterOptional) null: 'Nessuno',
+                        ...helicopters,
+                      }, (v) => heliId = v),
                       if (detailKey != null)
                         dropdown<int?>(
                           detailLabel,

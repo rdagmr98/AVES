@@ -40,10 +40,7 @@ void main() {
           {'id': 1, 'code': 'SQM', 'name': 'Squadrone Mantenimento'},
         ],
       },
-      users: [
-        user('2', 'BIANCHI', 1),
-        user('1', 'ROSSI', 1),
-      ],
+      users: [user('2', 'BIANCHI', 1), user('1', 'ROSSI', 1)],
       licenses: [
         {'user_id': '1', 'helicopter_type_id': 1, 'license_type_id': 5},
         {'user_id': '2', 'helicopter_type_id': 1, 'license_type_id': 3},

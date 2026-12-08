@@ -876,7 +876,8 @@ class UserService {
       (u) => u['id'] == userId,
       orElse: () => const {},
     );
-    return (user['linked_accounts'] as List<dynamic>? ?? const []).cast<String>();
+    return (user['linked_accounts'] as List<dynamic>? ?? const [])
+        .cast<String>();
   }
 
   Set<int>? viewHelicopterIds(String userId) {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -17,7 +19,7 @@ class CslRow {
     required this.helicopter,
     required this.goPrivilegeIds,
     required this.expiry,
-    this.stamp = '',
+    this.stamps = const [],
   });
 
   /// Numero progressivo della persona nella sezione (ripetuto sulle sue righe).
@@ -31,8 +33,8 @@ class CslRow {
   /// Prima scadenza della currency manutentiva fra i privilegi GO della riga.
   final DateTime expiry;
 
-  /// Codice del timbro personale (`stampCode`), uguale su tutte le righe della persona.
-  final String stamp;
+  /// Timbri personali della categoria della riga (`stampsFor`).
+  final List<int> stamps;
 }
 
 typedef CslSection = (String title, List<CslRow> rows);
@@ -123,11 +125,6 @@ List<CslSection> buildCslSections({
     final heliIds = {
       for (final p in privs) p['helicopter_type_id'] as int,
     }.toList()..sort();
-    final stamp =
-        stampCode([
-          for (final l in lics) code(l['license_type_id'] as int?),
-        ], user.numeroLicenza) ??
-        '';
     final rows = <CslRow>[];
     for (final heli in heliIds) {
       final ps = privs.where((p) => p['helicopter_type_id'] == heli);
@@ -151,15 +148,16 @@ List<CslSection> buildCslSections({
               p,
         ];
         if (go.isEmpty) continue;
+        final category = cat != null
+            ? catLabel(cat)
+            : {for (final c in heliLicCats) catLabel(c)}.join(', ');
         rows.add(
           CslRow(
             number: 0,
             name: user.fullName,
-            category: cat != null
-                ? catLabel(cat)
-                : {for (final c in heliLicCats) catLabel(c)}.join(', '),
+            category: category,
             licenseNumber: user.numeroLicenza ?? '',
-            stamp: stamp,
+            stamps: stampsFor(user.timbri, category),
             helicopter:
                 _mds[helis[heli]?['code']] ??
                 helis[heli]?['name'] as String? ??
@@ -195,7 +193,7 @@ List<CslSection> buildCslSections({
                 name: r.name,
                 category: r.category,
                 licenseNumber: r.licenseNumber,
-                stamp: r.stamp,
+                stamps: r.stamps,
                 helicopter: r.helicopter,
                 goPrivilegeIds: r.goPrivilegeIds,
                 expiry: r.expiry,
@@ -295,7 +293,7 @@ pw.Document buildCslPdf({
                 'quelle della Licenza di Manutentore Aeronautico Militare '
                 '(AER(EP).P-66). La scadenza è la prima scadenza della '
                 'currency manutentiva.'
-                '${timbri ? ' Il timbro è quello personale della procedura P4-04.' : ''}',
+                '${timbri ? ' Timbro: numero di autorizzazione e forma della categoria (procedura P4-04).' : ''}',
                 style: const pw.TextStyle(fontSize: 10, color: _ink),
               ),
             ),
@@ -618,7 +616,7 @@ pw.Widget _table(
       1: pw.FixedColumnWidth(timbri ? 160 : 202),
       2: const pw.FixedColumnWidth(88),
       3: const pw.FixedColumnWidth(56),
-      if (timbri) 4: const pw.FixedColumnWidth(48),
+      if (timbri) 4: const pw.FixedColumnWidth(52),
       t + 4: const pw.FixedColumnWidth(50),
       for (var i = 0; i < n; i++) i + t + 5: const pw.FlexColumnWidth(),
       n + t + 5: const pw.FixedColumnWidth(68),
@@ -651,7 +649,7 @@ pw.Widget _table(
             _nameCell(rows[r].name),
             _dataCell(rows[r].category, font: medium),
             _dataCell(rows[r].licenseNumber, color: _muted),
-            if (timbri) _dataCell(rows[r].stamp, font: medium),
+            if (timbri) _stampCell(rows[r].stamps, medium),
             _dataCell(rows[r].helicopter, font: medium),
             for (final pt in privilegeTypes)
               rows[r].goPrivilegeIds.contains(pt.id)
@@ -661,6 +659,51 @@ pw.Widget _table(
           ],
         ),
     ],
+  );
+}
+
+/// Forma (contorno, come il timbro vero) e numero di ogni timbro della riga.
+pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
+  String svg(StampShape s) {
+    const w = 0.9, r = 5 - w / 2;
+    String poly(int n, double start) {
+      final q = s == StampShape.octagon ? r / math.cos(math.pi / 8) : r;
+      return [
+        for (var i = 0; i < n; i++)
+          '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
+              '${5 - q * math.sin(start + i * 2 * math.pi / n)}',
+      ].join(' ');
+    }
+
+    final shape = switch (s) {
+      StampShape.circle => '<circle cx="5" cy="5" r="$r"',
+      StampShape.square =>
+        '<rect x="${w / 2}" y="${w / 2}" width="${2 * r}" height="${2 * r}"',
+      StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
+      StampShape.octagon => '<polygon points="${poly(8, math.pi / 8)}"',
+    };
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '$shape fill="none" stroke="#1F2937" stroke-width="$w"/></svg>';
+  }
+
+  return pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+    child: pw.Column(
+      children: [
+        for (final n in stamps)
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.SvgImage(svg: svg(stampKind(n).$2), width: 9, height: 9),
+              pw.SizedBox(width: 3),
+              pw.Text(
+                stampLabel(n),
+                style: pw.TextStyle(font: medium, fontSize: 9, color: _ink),
+              ),
+            ],
+          ),
+      ],
+    ),
   );
 }
 

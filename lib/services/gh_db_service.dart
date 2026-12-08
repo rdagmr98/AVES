@@ -462,10 +462,9 @@ class GhDbService {
   Future<void> saveSeminars(List<Map<String, dynamic>> data) =>
       _writeFile('seminars.json', data, 'aggiornamento seminari NAM/MHF');
 
-  List<Map<String, dynamic>> get usefulActs =>
-      List<Map<String, dynamic>>.from(
-        _getData('useful_acts.json') as List? ?? [],
-      );
+  List<Map<String, dynamic>> get usefulActs => List<Map<String, dynamic>>.from(
+    _getData('useful_acts.json') as List? ?? [],
+  );
 
   Future<void> saveUsefulActs(List<Map<String, dynamic>> data) =>
       _writeFile('useful_acts.json', data, 'aggiornamento attività utili P-66');

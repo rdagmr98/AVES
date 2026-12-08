@@ -44,8 +44,8 @@ class _RadialAddButtonState extends State<RadialAddButton>
       _ctrl.status == AnimationStatus.completed;
 
   void _toggle() => setState(() {
-        _open ? _ctrl.reverse() : _ctrl.forward();
-      });
+    _open ? _ctrl.reverse() : _ctrl.forward();
+  });
 
   void _select(int tab) {
     _ctrl.reverse();
