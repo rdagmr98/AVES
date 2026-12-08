@@ -1312,14 +1312,6 @@ class _AdminPrivilegesDashboardState
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Impostazioni Currency'),
-              onTap: () {
-                Navigator.of(context).pop();
-                context.go('/admin/settings');
-              },
-            ),
-            ListTile(
               leading: const Icon(Icons.grid_on_outlined),
               title: const Text('Certifying Staff List'),
               onTap: () {
@@ -1336,8 +1328,8 @@ class _AdminPrivilegesDashboardState
               },
             ),
             ListTile(
-              leading: const Icon(Icons.tune),
-              title: const Text('Opzioni'),
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Impostazioni'),
               onTap: () {
                 Navigator.of(context).pop();
                 _openOptions();
@@ -1354,8 +1346,15 @@ class _AdminPrivilegesDashboardState
     final action = await showDialog<VoidCallback>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Opzioni'),
+        title: const Text('Impostazioni'),
         children: [
+          // Impostazioni Currency e Opzioni unite (richiesta 08/12).
+          ListTile(
+            leading: const Icon(Icons.rule_outlined),
+            title: const Text('Criteri currency e carrozzelle'),
+            onTap: () =>
+                Navigator.of(ctx).pop(() => context.go('/admin/settings')),
+          ),
           ListTile(
             leading: const Icon(Icons.account_tree_outlined),
             title: const Text('Unità organizzative'),
@@ -2035,12 +2034,6 @@ class _AdminPrivilegesDashboardState
             ),
             const SizedBox(height: 8),
             _NavButton(
-              label: 'Impostazioni Currency',
-              icon: Icons.settings_outlined,
-              onTap: () => context.go('/admin/settings'),
-            ),
-            const SizedBox(height: 8),
-            _NavButton(
               label: 'Certifying Staff List',
               icon: Icons.grid_on_outlined,
               onTap: _printPrivilegeMatrix,
@@ -2052,7 +2045,11 @@ class _AdminPrivilegesDashboardState
               onTap: _reportService.downloadStampRegister,
             ),
             const SizedBox(height: 8),
-            _NavButton(label: 'Opzioni', icon: Icons.tune, onTap: _openOptions),
+            _NavButton(
+              label: 'Impostazioni',
+              icon: Icons.settings_outlined,
+              onTap: _openOptions,
+            ),
           ],
         ),
       ),

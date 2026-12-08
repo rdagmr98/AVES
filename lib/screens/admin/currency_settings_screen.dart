@@ -269,7 +269,7 @@ class _CurrencySettingsScreenState
     return Scaffold(
       appBar: AppBar(
         leading: const AdminAppBarLeading(),
-        title: const Text('Impostazioni Currency'),
+        title: const Text('Impostazioni'),
         actions: const [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
