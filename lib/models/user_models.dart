@@ -148,7 +148,8 @@ class UserProfile {
     'smi_expiry': smiExpiry?.toIso8601String(),
     'job_fitness_expiry': jobFitnessExpiry?.toIso8601String(),
     'note': note,
-    'timbri': timbri,
+    // ponytail: niente 'timbri': li scrive solo StampRegister, un profilo
+    // salvato dopo non li deve riportare indietro.
   };
 
   static const Object _sentinel = Object();

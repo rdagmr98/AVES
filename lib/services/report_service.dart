@@ -210,6 +210,37 @@ class ReportService {
     );
   }
 
+  /// Registro dei timbri personali (Annesso 5), compilato dal registro.
+  Future<void> downloadStampRegister() async {
+    final db = GhDbService();
+    final names = {
+      for (final u in db.users)
+        u['id']:
+            '${(u['cognome'] as String? ?? '').toUpperCase()} ${u['nome'] ?? ''}'
+                .trim(),
+    };
+    Future<pw.Font> font(String name) async =>
+        pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-$name.ttf'));
+    final now = DateTime.now();
+    final pdf = buildStampRegisterPdf(
+      entries: db.stampRegister,
+      nameOf: (id) => names[id] ?? '',
+      updatedAt: now,
+      regular: await font('Regular'),
+      medium: await font('Medium'),
+      bold: await font('Bold'),
+      logo: pw.MemoryImage(
+        (await rootBundle.load(
+          'assets/images/aves_logo_pdf.png',
+        )).buffer.asUint8List(),
+      ),
+    );
+    await _save(
+      pdf,
+      'registro_timbri_${DateFormat('yyyyMMdd').format(now)}.pdf',
+    );
+  }
+
   /// Modulo D-P3-02 del MdQ: registro delle giornate utili per tecnico,
   /// precompilato con le attività validate, stesse colonne del modulo IETP.
   /// Niente firma per riga: le firme sono in fondo.

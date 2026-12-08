@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../services/timbro.dart';
 
-/// Inchiostro nero, come prescrive il MdQ (P4-04).
-const _ink = Colors.black;
+/// Inchiostro blu scuro, come prescrive il MdQ (P4-04); sempre su fondo bianco.
+const _ink = Color(0xFF1A3A8F);
 
 /// Timbro personale disegnato come quello vero: forma della categoria,
 /// «CAAE» e numero. Proporzioni di `disegna_timbri.py` in decimi del lato.

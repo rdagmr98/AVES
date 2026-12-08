@@ -52,6 +52,7 @@ class GhDbService {
     'seminars.json',
     'useful_acts.json',
     'maml_scans.json',
+    'timbri.json',
   ];
 
   Future<void> init() async {
@@ -558,6 +559,13 @@ class GhDbService {
 
   Future<void> saveMamlScans(List<Map<String, dynamic>> data) =>
       _writeFile('maml_scans.json', data, 'aggiornamento scansioni MAML');
+
+  /// Registro dei timbri personali (`services/stamp_register.dart`).
+  List<Map<String, dynamic>> get stampRegister =>
+      List<Map<String, dynamic>>.from(_getData('timbri.json') as List? ?? []);
+
+  Future<void> saveStampRegister(List<Map<String, dynamic>> data) =>
+      _writeFile('timbri.json', data, 'registro timbri personali');
 
   // ── File binari (scansioni), fuori dalla cache JSON ───────────────────────
   static const String _root =

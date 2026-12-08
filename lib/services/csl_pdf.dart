@@ -369,8 +369,10 @@ pw.Widget _pageHeader(
   pw.Context context,
   pw.ImageProvider? logo,
   String date,
-  pw.Font medium,
-) {
+  pw.Font medium, {
+  String title = 'Certifying Staff List',
+  String annex = 'Annesso 1',
+}) {
   return pw.Container(
     margin: const pw.EdgeInsets.only(bottom: 8),
     child: pw.Table(
@@ -409,7 +411,7 @@ pw.Widget _pageHeader(
                     text: pw.TextSpan(
                       children: [
                         pw.TextSpan(
-                          text: 'Certifying Staff List',
+                          text: title,
                           style: pw.TextStyle(
                             fontSize: 14,
                             fontWeight: pw.FontWeight.bold,
@@ -418,7 +420,7 @@ pw.Widget _pageHeader(
                         ),
                         pw.TextSpan(
                           text:
-                              '  —  Annesso 1 al Manuale della Qualità per il '
+                              '  —  $annex al Manuale della Qualità per il '
                               'mantenimento dell’aeronavigabilità',
                           style: pw.TextStyle(
                             font: medium,
@@ -765,4 +767,109 @@ pw.Widget _dataCell(String text, {PdfColor color = _ink, pw.Font? font}) {
       overflow: pw.TextOverflow.clip,
     ),
   );
+}
+
+/// Registro dei timbri personali (Annesso 5, P4-04) dal registro dell'app
+/// (`stamp_register.dart`): una riga per consegna, titolari passati compresi.
+/// Impronta e firma restano da apporre a mano alla consegna.
+pw.Document buildStampRegisterPdf({
+  required List<Map<String, dynamic>> entries,
+  required String Function(String userId) nameOf,
+  required DateTime updatedAt,
+  required pw.Font regular,
+  required pw.Font medium,
+  required pw.Font bold,
+  pw.ImageProvider? logo,
+}) {
+  final theme = pw.ThemeData.withFont(base: regular, bold: bold);
+  final pdf = pw.Document(title: 'Registro dei timbri personali', theme: theme);
+  String d(Object? iso) {
+    if (iso == null) return '';
+    final t = DateTime.parse(iso as String);
+    return '${_two(t.day)}/${_two(t.month)}/${t.year}';
+  }
+
+  final rows = [...entries]
+    ..sort((a, b) {
+      final c = (a['numero'] as int).compareTo(b['numero'] as int);
+      return c != 0 ? c : '${a['dal']}'.compareTo('${b['dal']}');
+    });
+  const head = [
+    'Timbro',
+    'Nominativo',
+    'Consegnato il',
+    'Impronta e firma per ricevuta',
+    'Restituito il',
+    'Note',
+  ];
+  pw.Widget cell(String t) => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+    child: pw.Text(t, style: const pw.TextStyle(fontSize: 9, color: _ink)),
+  );
+  final date =
+      '${_two(updatedAt.day)}/${_two(updatedAt.month)}/${updatedAt.year}';
+  pdf.addPage(
+    pw.MultiPage(
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.fromLTRB(28, 22, 28, 18),
+        theme: theme,
+      ),
+      header: (context) => _pageHeader(
+        context,
+        logo,
+        date,
+        medium,
+        title: 'Registro dei timbri personali',
+        annex: 'Annesso 5',
+      ),
+      build: (_) => [
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          child: pw.Text(
+            'Procedura P4-04. Alla consegna il titolare appone impronta e '
+            'firma. Il timbro restituito torna in scorta e si riassegna: il '
+            'nuovo titolare è una riga nuova. Un numero annullato per '
+            'smarrimento o furto non si riassegna.',
+            style: const pw.TextStyle(fontSize: 10, color: _ink),
+          ),
+        ),
+        pw.Table(
+          border: pw.TableBorder.all(color: _line, width: 0.6),
+          columnWidths: const {
+            0: pw.FixedColumnWidth(70),
+            1: pw.FlexColumnWidth(3),
+            2: pw.FixedColumnWidth(70),
+            3: pw.FlexColumnWidth(3),
+            4: pw.FixedColumnWidth(70),
+            5: pw.FlexColumnWidth(2),
+          },
+          defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+          children: [
+            pw.TableRow(
+              repeat: true,
+              decoration: const pw.BoxDecoration(color: _headBg),
+              children: [for (final h in head) _headerCell(h)],
+            ),
+            for (final e in rows)
+              pw.TableRow(
+                children: [
+                  _stampCell([e['numero'] as int], medium),
+                  cell(nameOf(e['user_id'] as String)),
+                  cell(e['dal'] == null ? 'da consegnare' : d(e['dal'])),
+                  pw.SizedBox(height: 34),
+                  cell(d(e['al'])),
+                  cell(
+                    e['annullato'] == true
+                        ? 'Annullato: smarrito o rubato'
+                        : '',
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+  return pdf;
 }

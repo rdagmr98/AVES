@@ -2046,6 +2046,12 @@ class _AdminPrivilegesDashboardState
               onTap: _printPrivilegeMatrix,
             ),
             const SizedBox(height: 8),
+            _NavButton(
+              label: 'Registro timbri',
+              icon: Icons.approval_outlined,
+              onTap: _reportService.downloadStampRegister,
+            ),
+            const SizedBox(height: 8),
             _NavButton(label: 'Opzioni', icon: Icons.tune, onTap: _openOptions),
           ],
         ),
