@@ -211,6 +211,7 @@ class StampButton extends StatelessWidget {
     }
     return IconButton(
       tooltip: tooltip,
+      iconSize: 40,
       onPressed: open,
       icon: Container(
         padding: const EdgeInsets.all(1),
@@ -218,7 +219,7 @@ class StampButton extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.all(Radius.circular(4)),
         ),
-        child: StampMark(stamps.first, size: 22),
+        child: StampMark(stamps.first, size: 34),
       ),
     );
   }

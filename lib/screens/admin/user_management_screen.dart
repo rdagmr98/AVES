@@ -1772,229 +1772,302 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
                       ],
                     ),
                   ),
-                // ── User info card ────────────────────────────────────────
+                // ── Anagrafica (stile Utenti di Corsi SMAM): intestazione a
+                //    sinistra, campi con etichetta sopra su 3/2/1 colonne ──
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        UserAvatar(user: _user, radius: 34),
-                        const SizedBox(height: 12),
-                        Text(
-                          _user.fullName,
-                          style: Theme.of(context).textTheme.titleLarge,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        if (canEditLicenseNumber)
-                          TextField(
-                            controller: _licenseNumberCtrl,
-                            textAlign: TextAlign.center,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                              labelText: 'Numero licenza (login)',
-                              helperText:
-                                  'Admin CSL può aggiornarlo: la password resta invariata',
-                              isDense: true,
-                            ),
-                          )
-                        else
-                          Text(
-                            _user.numeroLicenza ?? 'Licenza non indicata',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
-                          ),
-                        const SizedBox(height: 8),
-                        // ponytail: niente "Nessuna": copyWith non azzera orgUnitId.
-                        AppDropdown<int>(
-                          initialValue:
-                              ref
-                                  .watch(authProvider)
-                                  .orgUnits
-                                  .any((u) => u.id == _user.orgUnitId)
-                              ? _user.orgUnitId
-                              : null,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Unità organizzativa',
-                            isDense: true,
-                          ),
-                          items: [
-                            for (final u in ref.watch(authProvider).orgUnits)
-                              DropdownMenuItem(
-                                value: u.id,
-                                child: Text(
-                                  u.name,
-                                  overflow: TextOverflow.ellipsis,
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final cols = box.maxWidth >= 900
+                            ? 3
+                            : box.maxWidth >= 560
+                            ? 2
+                            : 1;
+                        final fieldW = (box.maxWidth - (cols - 1) * 16) / cols;
+                        final dim = Theme.of(context).textTheme.bodySmall;
+                        Widget field(String label, Widget child) => SizedBox(
+                          width: fieldW,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: dim?.copyWith(
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                          ],
-                          onChanged: (v) => setState(
-                            () => _user = _user.copyWith(orgUnitId: v),
+                              const SizedBox(height: 5),
+                              child,
+                            ],
                           ),
-                        ),
-                        if (_user.email != null &&
-                            _user.email!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            _user.email!,
-                            style: Theme.of(context).textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                        if (_user.username != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Username: ${_user.username}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        if (isFlightFitnessExpired)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade700.withValues(
-                                alpha: 0.18,
-                              ),
-                              border: Border.all(color: Colors.red.shade400),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Row(
+                        );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Colors.redAccent,
-                                ),
-                                SizedBox(width: 8),
+                                UserAvatar(user: _user, radius: 30),
+                                const SizedBox(width: 14),
                                 Expanded(
-                                  child: Text(
-                                    'Idoneità al volo scaduta. Aggiorna la data di scadenza.',
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _user.fullName,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleLarge,
+                                      ),
+                                      Text(
+                                        [
+                                          if ((_user.email ?? '')
+                                              .trim()
+                                              .isNotEmpty)
+                                            _user.email!,
+                                          if (_user.username != null)
+                                            'Username: ${_user.username}',
+                                        ].join('  ·  '),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: dim,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Idoneità al volo - Scadenza'),
-                          subtitle: Text(
-                            _formatDate(_user.flightFitnessExpiry),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_user.flightFitnessExpiry != null)
-                                IconButton(
-                                  tooltip: 'Rimuovi data',
-                                  onPressed: () => setState(
-                                    () => _user = _user.copyWith(
-                                      flightFitnessExpiry: null,
+                                if (_user.isTi)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 8),
+                                    child: Chip(
+                                      label: const Text('TI'),
+                                      backgroundColor: Colors.blue.shade700,
                                     ),
                                   ),
-                                  icon: const Icon(Icons.close),
+                                if (_user.isEtp)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 8),
+                                    child: Chip(
+                                      label: const Text('ETP'),
+                                      backgroundColor: Colors.purple.shade700,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (isFlightFitnessExpired)
+                              Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(top: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade700.withValues(
+                                    alpha: 0.18,
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.red.shade400,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                              OutlinedButton.icon(
-                                onPressed: _pickFlightFitnessExpiry,
-                                icon: const Icon(Icons.calendar_month_outlined),
-                                label: const Text('Seleziona'),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: Colors.redAccent,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Idoneità al volo scaduta. Aggiorna la data di scadenza.',
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                        if (_user.isTi || _user.isEtp) ...[
-                          const SizedBox(height: 12),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (_user.isTi)
-                                Chip(
-                                  label: const Text('TI'),
-                                  backgroundColor: Colors.blue.shade700,
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 16,
+                              runSpacing: 14,
+                              children: [
+                                field(
+                                  'Numero licenza (login)',
+                                  canEditLicenseNumber
+                                      ? TextField(
+                                          controller: _licenseNumberCtrl,
+                                          textCapitalization:
+                                              TextCapitalization.characters,
+                                          decoration: const InputDecoration(
+                                            helperText:
+                                                'La password resta invariata',
+                                            isDense: true,
+                                          ),
+                                        )
+                                      : Text(
+                                          _user.numeroLicenza ??
+                                              'Licenza non indicata',
+                                        ),
                                 ),
-                              if (_user.isEtp)
-                                Chip(
-                                  label: const Text('ETP'),
-                                  backgroundColor: Colors.purple.shade700,
+                                // ponytail: niente "Nessuna": copyWith non
+                                // azzera orgUnitId.
+                                field(
+                                  'Unità organizzativa',
+                                  AppDropdown<int>(
+                                    initialValue:
+                                        ref
+                                            .watch(authProvider)
+                                            .orgUnits
+                                            .any((u) => u.id == _user.orgUnitId)
+                                        ? _user.orgUnitId
+                                        : null,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                    ),
+                                    items: [
+                                      for (final u
+                                          in ref.watch(authProvider).orgUnits)
+                                        DropdownMenuItem(
+                                          value: u.id,
+                                          child: Text(
+                                            u.name,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (v) => setState(
+                                      () =>
+                                          _user = _user.copyWith(orgUnitId: v),
+                                    ),
+                                  ),
                                 ),
-                            ],
-                          ),
-                        ],
-                        if (_user.isUser)
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Utente attivo'),
-                            subtitle: const Text(
-                              'Disattivato: niente accesso, escluso da GO / NO GO, '
-                              'matrice, squadra OL e seminari. Lo storico resta.',
+                                // Il ruolo admin è fisso e non modificabile
+                                // da qui (solo admin_priv / admin_crew).
+                                field(
+                                  'Ruolo',
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    child: Text(
+                                      _user.isAdminPriv
+                                          ? 'Admin Privilegi (non modificabile)'
+                                          : _user.isAdminCrew
+                                          ? 'Admin Equipaggi (non modificabile)'
+                                          : 'Utente',
+                                    ),
+                                  ),
+                                ),
+                                field(
+                                  'Idoneità al volo - scadenza',
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          _formatDate(
+                                            _user.flightFitnessExpiry,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (_user.flightFitnessExpiry != null)
+                                        IconButton(
+                                          tooltip: 'Rimuovi data',
+                                          onPressed: () => setState(
+                                            () => _user = _user.copyWith(
+                                              flightFitnessExpiry: null,
+                                            ),
+                                          ),
+                                          icon: const Icon(Icons.close),
+                                        ),
+                                      OutlinedButton.icon(
+                                        onPressed: _pickFlightFitnessExpiry,
+                                        icon: const Icon(
+                                          Icons.calendar_month_outlined,
+                                        ),
+                                        label: const Text('Seleziona'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_user.isUser)
+                                  field(
+                                    'Utente attivo',
+                                    Row(
+                                      children: [
+                                        Switch(
+                                          value: _user.isActive,
+                                          onChanged: (value) => setState(
+                                            () => _user = _user.copyWith(
+                                              isActive: value,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Disattivato: niente accesso, '
+                                            'escluso da GO / NO GO, matrice, '
+                                            'squadra OL e seminari. Lo '
+                                            'storico resta.',
+                                            style: dim,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             ),
-                            value: _user.isActive,
-                            onChanged: (value) => setState(
-                              () => _user = _user.copyWith(isActive: value),
-                            ),
-                          ),
-                        const SizedBox(height: 14),
-                        // Il ruolo admin è fisso e non modificabile da qui.
-                        // Esistono solo 2 admin (admin_priv / admin_crew).
-                        if (_user.isAdminPriv || _user.isAdminCrew)
-                          InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Ruolo',
-                              isDense: true,
-                            ),
-                            child: Text(
-                              _user.isAdminPriv
-                                  ? 'Admin Privilegi (non modificabile)'
-                                  : 'Admin Equipaggi (non modificabile)',
-                              style: const TextStyle(color: Colors.grey),
-                            ),
-                          )
-                        else
-                          InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Ruolo',
-                              isDense: true,
-                            ),
-                            child: const Text('Utente'),
-                          ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
+                // ── MAML e timbri affiancati su desktop ──────────────────
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final maml = Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Scansione MAML',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            MamlScanPanel(
+                              userId: _user.id,
+                              viewerId: auth.userProfile?.id ?? '',
+                              isAdmin: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                    if (!canEditLicenseNumber) return maml;
+                    final stamps = Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: StampAdminSection(userId: _user.id),
+                      ),
+                    );
+                    if (box.maxWidth < 900) {
+                      return Column(children: [maml, stamps]);
+                    }
+                    return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Scansione MAML',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        MamlScanPanel(
-                          userId: _user.id,
-                          viewerId: auth.userProfile?.id ?? '',
-                          isAdmin: true,
-                        ),
+                        Expanded(child: maml),
+                        const SizedBox(width: 12),
+                        Expanded(child: stamps),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
-                if (canEditLicenseNumber)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: StampAdminSection(userId: _user.id),
-                    ),
-                  ),
                 // ── Maintenance sections ──────────────────────────────────
                 Card(
                   child: Padding(
