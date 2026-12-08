@@ -486,6 +486,17 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
       Text('Currency', style: sectionStyle),
       const SizedBox(height: 12),
       currencySection,
+      const SizedBox(height: 12),
+      // Ingresso dell'inserimento: attività in attesa (Modifica/Elimina) e
+      // validate (richiesta 08/12).
+      SizedBox(
+        height: 56,
+        child: OutlinedButton.icon(
+          onPressed: () => context.go('/activities/add'),
+          icon: const Icon(Icons.fact_check_outlined),
+          label: const Text('Le mie attività', style: TextStyle(fontSize: 17)),
+        ),
+      ),
       if (assignedHelicopters.isNotEmpty) ...[
         const SizedBox(height: 28),
         Text('Elicotteri', style: sectionStyle),
