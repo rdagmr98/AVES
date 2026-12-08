@@ -53,10 +53,13 @@ class BigChoice extends StatelessWidget {
         style: TextStyle(
           fontSize: size,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          letterSpacing: size >= 24 ? -0.3 : -0.1,
+          height: 1.15,
+          color: AppColors.textPrimary,
         ),
       ),
-      if (sub != null)
+      if (sub != null) ...[
+        const SizedBox(height: 2),
         Text(
           sub!,
           maxLines: 2,
@@ -64,93 +67,153 @@ class BigChoice extends StatelessWidget {
           textAlign: center ? TextAlign.center : TextAlign.start,
           style: TextStyle(
             fontSize: size * 0.72,
-            color: selected ? Colors.white70 : AppColors.textSecondary,
+            height: 1.25,
+            color: selected
+                ? AppColors.textPrimary.withValues(alpha: 0.82)
+                : AppColors.textSecondary,
           ),
         ),
+      ],
     ],
   );
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.accent : AppColors.surfaceVariant,
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(
-        color: selected ? AppColors.accentGlow : AppColors.border,
-        width: 2,
-      ),
-    ),
-    child: InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final tall =
-                (icon != null || image != null) &&
-                box.maxHeight.isFinite &&
-                box.maxHeight >= 170;
-            final ink = selected ? Colors.white : AppColors.textSecondary;
-            if (tall) {
-              return Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: image != null
-                          ? Image.asset(image!, fit: BoxFit.contain)
-                          : Icon(
-                              icon,
-                              size: math.min(box.maxHeight * 0.4, 96),
-                              color: ink,
-                            ),
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(18);
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: selected
+              ? LinearGradient(
+                  colors: [
+                    AppColors.accent,
+                    Color.lerp(AppColors.accent, AppColors.surface, 0.35)!,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : const LinearGradient(
+                  colors: [AppColors.surfaceVariant, AppColors.surface],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+          borderRadius: radius,
+          border: Border.all(
+            color: selected
+                ? AppColors.accentGlow.withValues(alpha: 0.7)
+                : AppColors.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 72),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final tall =
+                    (icon != null || image != null) &&
+                    box.maxHeight.isFinite &&
+                    box.maxHeight >= 170;
+                final ink = selected
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary;
+                if (tall) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: image != null
+                              ? Image.asset(image!, fit: BoxFit.contain)
+                              : Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? Colors.white.withValues(
+                                                alpha: 0.14,
+                                              )
+                                            : AppColors.surface.withValues(
+                                                alpha: 0.65,
+                                              ),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: selected
+                                              ? Colors.white.withValues(
+                                                  alpha: 0.22,
+                                                )
+                                              : AppColors.border,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        icon,
+                                        size: math.min(
+                                          box.maxHeight * 0.24,
+                                          52,
+                                        ),
+                                        color: ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        const SizedBox(height: 10),
+                        _texts(24, center: true),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    _texts(26, center: true),
-                  ],
-                ),
-              );
-            }
-            if (!check) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _texts(20, center: true),
+                  );
+                }
+                if (!check) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _texts(20, center: true),
+                      ),
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                ),
-              );
-            }
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
-                    size: 28,
-                    color: selected ? Colors.white : AppColors.textHint,
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        size: 26,
+                        color: selected
+                            ? AppColors.textPrimary
+                            : AppColors.textHint,
+                      ),
+                      const SizedBox(width: 12),
+                      if (image != null) ...[
+                        SizedBox(width: 72, child: Image.asset(image!)),
+                        const SizedBox(width: 12),
+                      ] else if (icon != null) ...[
+                        Icon(icon, size: 28, color: ink),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(child: _texts(20)),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  if (image != null) ...[
-                    SizedBox(width: 72, child: Image.asset(image!)),
-                    const SizedBox(width: 12),
-                  ] else if (icon != null) ...[
-                    Icon(icon, size: 30, color: ink),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(child: _texts(20)),
-                ],
-              ),
-            );
-          },
+                );
+              },
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Pulsanti grandi a [columns] colonne. [fill]: uno sotto l'altro, si
@@ -248,30 +311,60 @@ class _DayPickerState extends State<DayPicker> {
       final day = DateTime(_month.year, _month.month, n);
       final on = !day.isAfter(today) && !day.isBefore(first);
       final sel = day == d;
+      final isToday = day == today;
+      final radius = BorderRadius.circular(12);
       return Padding(
         padding: const EdgeInsets.all(3),
         child: Material(
-          color: sel
-              ? AppColors.accent
-              : on
-              ? AppColors.surfaceVariant
-              : Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: day == today
-                ? const BorderSide(color: AppColors.accentGlow, width: 2)
-                : BorderSide.none,
-          ),
-          child: InkWell(
-            onTap: on ? () => widget.onChanged(day) : null,
-            child: Center(
-              child: Text(
-                '$n',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                  color: on ? Colors.white : AppColors.textHint.withAlpha(110),
+          color: Colors.transparent,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: sel
+                  ? LinearGradient(
+                      colors: [
+                        AppColors.accent,
+                        Color.lerp(AppColors.accent, AppColors.surface, 0.35)!,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              color: sel
+                  ? null
+                  : on
+                  ? AppColors.surfaceVariant
+                  : Colors.transparent,
+              borderRadius: radius,
+              border: sel
+                  ? Border.all(
+                      color: AppColors.accentGlow.withValues(alpha: 0.75),
+                      width: 1.5,
+                    )
+                  : isToday
+                  ? Border.all(
+                      color: AppColors.accentGlow.withValues(alpha: 0.7),
+                      width: 1.5,
+                    )
+                  : on
+                  ? Border.all(color: AppColors.border)
+                  : null,
+            ),
+            child: InkWell(
+              onTap: on ? () => widget.onChanged(day) : null,
+              borderRadius: radius,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$n',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: sel ? FontWeight.w700 : FontWeight.w600,
+                      color: on
+                          ? AppColors.textPrimary
+                          : AppColors.textHint.withValues(alpha: 0.45),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -299,69 +392,118 @@ class _DayPickerState extends State<DayPicker> {
                   onTap: () => widget.onChanged(today),
                 ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  IconButton(
-                    iconSize: 36,
-                    tooltip: 'Mese prima',
-                    onPressed: _month.isAfter(_monthOf(first))
-                        ? () => moveMonth(-1)
-                        : null,
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Expanded(
-                    child: Text(
-                      title[0].toUpperCase() + title.substring(1),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    iconSize: 36,
-                    tooltip: 'Mese dopo',
-                    onPressed: _month.isBefore(_monthOf(today))
-                        ? () => moveMonth(1)
-                        : null,
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  for (final w in const ['L', 'M', 'M', 'G', 'V', 'S', 'D'])
-                    Expanded(
-                      child: Text(
-                        w,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               Expanded(
-                child: Column(
-                  children: [
-                    for (var r = 0; r < rows; r++)
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color.lerp(
+                          AppColors.surface,
+                          AppColors.surfaceVariant,
+                          0.35,
+                        )!,
+                        AppColors.surface,
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            iconSize: 32,
+                            color: AppColors.textPrimary,
+                            disabledColor: AppColors.textHint.withValues(
+                              alpha: 0.4,
+                            ),
+                            tooltip: 'Mese prima',
+                            onPressed: _month.isAfter(_monthOf(first))
+                                ? () => moveMonth(-1)
+                                : null,
+                            icon: const Icon(Icons.chevron_left_rounded),
+                          ),
+                          Expanded(
+                            child: Text(
+                              title[0].toUpperCase() + title.substring(1),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            iconSize: 32,
+                            color: AppColors.textPrimary,
+                            disabledColor: AppColors.textHint.withValues(
+                              alpha: 0.4,
+                            ),
+                            tooltip: 'Mese dopo',
+                            onPressed: _month.isBefore(_monthOf(today))
+                                ? () => moveMonth(1)
+                                : null,
+                            icon: const Icon(Icons.chevron_right_rounded),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          for (final w in const [
+                            'L',
+                            'M',
+                            'M',
+                            'G',
+                            'V',
+                            'S',
+                            'D',
+                          ])
+                            Expanded(
+                              child: Text(
+                                w,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 6,
+                        ),
+                        child: Divider(height: 1, color: AppColors.divider),
+                      ),
                       Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: Column(
                           children: [
-                            for (var c = 0; c < 7; c++)
-                              Expanded(child: cell(r * 7 + c)),
+                            for (var r = 0; r < rows; r++)
+                              Expanded(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (var c = 0; c < 7; c++)
+                                      Expanded(child: cell(r * 7 + c)),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -440,7 +582,7 @@ class _HoursWheelState extends State<HoursWheel> {
           unit,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 16,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
             letterSpacing: 1,
             color: AppColors.textSecondary,
@@ -464,9 +606,19 @@ class _HoursWheelState extends State<HoursWheel> {
       Container(
         height: item,
         decoration: BoxDecoration(
-          color: AppColors.accent.withAlpha(70),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.accentGlow, width: 2),
+          gradient: LinearGradient(
+            colors: [
+              AppColors.accent.withValues(alpha: 0.34),
+              AppColors.accent.withValues(alpha: 0.2),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: AppColors.accentGlow.withValues(alpha: 0.55),
+            width: 1.5,
+          ),
         ),
       ),
       ListWheelScrollView.useDelegate(
@@ -484,9 +636,9 @@ class _HoursWheelState extends State<HoursWheel> {
                 child: Text(
                   text(i),
                   style: TextStyle(
-                    fontSize: item * 0.55,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    fontSize: item * 0.52,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -510,7 +662,7 @@ class _HoursWheelState extends State<HoursWheel> {
               LengthLimitingTextInputFormatter(2),
             ],
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w700),
             decoration: InputDecoration(hintText: hint),
             onChanged: _typed,
           ),
@@ -522,7 +674,7 @@ class _HoursWheelState extends State<HoursWheel> {
     builder: (context, box) {
       // rotelle alte quanto lo spazio che resta (minimo 240, poi si scorre);
       // in scrittura i campi stanno in alto, sopra la tastiera
-      final free = box.maxHeight.isFinite ? box.maxHeight - 150 : 0.0;
+      final free = box.maxHeight.isFinite ? box.maxHeight - 172 : 0.0;
       final wheelH = _keys ? 150.0 : math.max(free, 240.0);
       final item = (wheelH / 3.2).clamp(64.0, 110.0);
       return SingleChildScrollView(
@@ -530,7 +682,7 @@ class _HoursWheelState extends State<HoursWheel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 50,
+              height: 46,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -538,58 +690,78 @@ class _HoursWheelState extends State<HoursWheel> {
                       ? (_keys ? 'Scrivi ore e minuti' : 'Gira le rotelle')
                       : describeHours(_min / 60),
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
                     color: _min == 0
-                        ? AppColors.textHint
-                        : AppColors.accentGlow,
+                        ? AppColors.textSecondary
+                        : AppColors.textPrimary,
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              height: wheelH,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _column(
-                    'ORE',
-                    _keys
-                        ? _field(_hText, '0', first: true)
-                        : _wheel(
-                            _h,
-                            13,
-                            (i) => '$i',
-                            (i) => _set(i * 60 + _min % 60),
-                            item,
-                          ),
-                  ),
-                  const SizedBox(width: 16),
-                  _column(
-                    'MINUTI',
-                    _keys
-                        ? _field(_mText, '00')
-                        : _wheel(
-                            _m,
-                            12,
-                            (i) => (i * 5).toString().padLeft(2, '0'),
-                            (i) => _set((_min ~/ 60) * 60 + i * 5),
-                            item,
-                          ),
-                  ),
-                ],
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color.lerp(
+                      AppColors.surface,
+                      AppColors.surfaceVariant,
+                      0.45,
+                    )!,
+                    AppColors.surface,
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: SizedBox(
+                height: wheelH,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _column(
+                      'ORE',
+                      _keys
+                          ? _field(_hText, '0', first: true)
+                          : _wheel(
+                              _h,
+                              13,
+                              (i) => '$i',
+                              (i) => _set(i * 60 + _min % 60),
+                              item,
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    _column(
+                      'MINUTI',
+                      _keys
+                          ? _field(_mText, '00')
+                          : _wheel(
+                              _m,
+                              12,
+                              (i) => (i * 5).toString().padLeft(2, '0'),
+                              (i) => _set((_min ~/ 60) * 60 + i * 5),
+                              item,
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 14),
-            SizedBox(
-              height: 60,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
               child: OutlinedButton.icon(
                 onPressed: _toggle,
                 icon: Icon(_keys ? Icons.tune_rounded : Icons.dialpad_rounded),
                 label: Text(
                   _keys ? 'Usa le rotelle' : 'Scrivi con la tastiera',
-                  style: const TextStyle(fontSize: 18),
+                  style: const TextStyle(fontSize: 16),
                 ),
               ),
             ),

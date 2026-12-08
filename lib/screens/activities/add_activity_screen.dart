@@ -574,7 +574,11 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           first: first,
           onChanged: (d) => pick(() => set(d)),
         );
-    const muted = TextStyle(fontSize: 16, color: AppColors.textSecondary);
+    const muted = TextStyle(
+      fontSize: 15,
+      color: AppColors.textSecondary,
+      height: 1.35,
+    );
     _Step heliStep(
       List<_HelicopterOption> options,
       int? id,
@@ -960,7 +964,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           ),
           title: Row(
             children: [
-              Icon(_types[type].icon, size: 22),
+              Icon(_types[type].icon, size: 20, color: AppColors.textSecondary),
               const SizedBox(width: 10),
               Flexible(child: Text(_types[type].label)),
             ],
@@ -973,12 +977,12 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
             ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(4),
+            preferredSize: const Size.fromHeight(3),
             child: LinearProgressIndicator(
               value: (step + 1) / visible.length,
-              minHeight: 4,
-              color: AppColors.accentGlow,
-              backgroundColor: AppColors.border,
+              minHeight: 3,
+              color: AppColors.accent,
+              backgroundColor: AppColors.divider,
             ),
           ),
         ),
@@ -994,7 +998,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                   Text(
                     'Domanda ${step + 1} di ${visible.length}',
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1002,8 +1007,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                   Text(
                     current.question,
                     style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
                       height: 1.2,
                       color: AppColors.textPrimary,
                     ),
@@ -1056,14 +1062,19 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           title,
           style: const TextStyle(
             fontSize: 20,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
           sub,
-          style: const TextStyle(fontSize: 15, color: AppColors.textSecondary),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+            height: 1.35,
+          ),
         ),
       ],
     ),
@@ -1073,7 +1084,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   /// sotto le attività in attesa con Modifica ed Elimina e le ultime validate.
   Widget _landing(List<bool> enabled) {
     _mine ??= _loadSent();
-    const muted = TextStyle(fontSize: 16, color: AppColors.textSecondary);
+    const muted = TextStyle(fontSize: 15, color: AppColors.textSecondary);
     return Scaffold(
       appBar: AppBar(
         leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
@@ -1153,8 +1164,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       for (final s in done.take(10))
                         _SentCard(sent: s, onEdit: () {}, onDelete: () {}),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        height: 56,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
                         child: OutlinedButton.icon(
                           onPressed: () => context.go('/activities/my'),
                           icon: const Icon(Icons.list_alt_rounded),
@@ -1321,7 +1332,11 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       future: _sent,
       builder: (context, snap) {
         final items = snap.data;
-        const big = TextStyle(fontSize: 18, fontWeight: FontWeight.w700);
+        final deleted = items != null && items.isEmpty;
+        final statusColor = deleted
+            ? AppColors.textHint
+            : AppColors.currencyValid;
+        const big = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
@@ -1331,24 +1346,35 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      items != null && items.isEmpty
-                          ? Icons.delete_outline_rounded
-                          : Icons.check_circle_rounded,
-                      size: 72,
-                      color: items != null && items.isEmpty
-                          ? AppColors.textHint
-                          : AppColors.currencyValid,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor.withValues(alpha: 0.14),
+                          border: Border.all(
+                            color: statusColor.withValues(alpha: 0.45),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          deleted
+                              ? Icons.delete_outline_rounded
+                              : Icons.check_rounded,
+                          size: 38,
+                          color: statusColor,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Text(
-                      items != null && items.isEmpty
-                          ? 'Attività eliminata'
-                          : 'Inviata',
+                      deleted ? 'Attività eliminata' : 'Inviata',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
                         color: AppColors.textPrimary,
                       ),
                     ),
@@ -1360,8 +1386,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                           'puoi modificarla o eliminarla.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             color: AppColors.textSecondary,
+                            height: 1.35,
                           ),
                         ),
                       ),
@@ -1375,9 +1402,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                         onDelete: () => _deleteSent(s),
                       ),
                     const SizedBox(height: 24),
-                    SizedBox(
-                      height: 60,
-                      child: FilledButton.icon(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      child: ElevatedButton.icon(
                         onPressed: () => setState(() {
                           _sent = null;
                           _sentIds = null;
@@ -1392,8 +1419,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    SizedBox(
-                      height: 56,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
                       child: OutlinedButton.icon(
                         onPressed: () => setState(() {
                           _sent = null;
@@ -1410,9 +1437,16 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () => context.go('/dashboard'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        minimumSize: const Size(0, 48),
+                      ),
                       child: const Text(
                         'Torna alla home',
-                        style: TextStyle(fontSize: 16),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -1511,10 +1545,25 @@ class _SentCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    child: Padding(
+  Widget build(BuildContext context) {
+    final statusColor = sent.validated
+        ? AppColors.currencyValid
+        : AppColors.currencyWarning;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color.lerp(AppColors.surface, AppColors.surfaceVariant, 0.45)!,
+            AppColors.surface,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1522,7 +1571,7 @@ class _SentCard extends StatelessWidget {
             children: [
               Icon(
                 _types[sent.type].icon,
-                size: 18,
+                size: 17,
                 color: AppColors.textSecondary,
               ),
               const SizedBox(width: 6),
@@ -1530,73 +1579,96 @@ class _SentCard extends StatelessWidget {
                 child: Text(
                   _types[sent.type].label.toUpperCase(),
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
               ),
+              Icon(Icons.circle, size: 8, color: statusColor),
+              const SizedBox(width: 6),
               Text(
                 sent.validated ? 'VALIDATA' : 'IN ATTESA',
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.5,
-                  color: sent.validated
-                      ? AppColors.currencyValid
-                      : AppColors.currencyWarning,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.4,
+                  color: statusColor,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             sent.title,
             style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
               color: AppColors.textPrimary,
             ),
           ),
           for (final l in sent.lines)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(l, style: const TextStyle(fontSize: 16)),
+              child: Text(
+                l,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
             ),
           if (!sent.validated) ...[
-            const SizedBox(height: 14),
+            const Padding(
+              padding: EdgeInsets.only(top: 14, bottom: 12),
+              child: Divider(height: 1, color: AppColors.divider),
+            ),
             Row(
               children: [
                 Expanded(
-                  child: SizedBox(
-                    height: 52,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
                     child: OutlinedButton.icon(
                       onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 19),
                       label: const Text(
                         'Modifica',
-                        style: TextStyle(fontSize: 17),
+                        style: TextStyle(fontSize: 16),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: SizedBox(
-                    height: 52,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
                     child: OutlinedButton.icon(
                       onPressed: onDelete,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.currencyExpired,
-                        side: const BorderSide(
-                          color: AppColors.currencyExpired,
+                        foregroundColor: Colors.redAccent,
+                        side: BorderSide(
+                          color: AppColors.currencyExpired.withValues(
+                            alpha: 0.6,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
                         ),
                       ),
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 19),
                       label: const Text(
                         'Elimina',
-                        style: TextStyle(fontSize: 17),
+                        style: TextStyle(fontSize: 16),
                       ),
                     ),
                   ),
@@ -1606,8 +1678,8 @@ class _SentCard extends StatelessWidget {
           ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _HelicopterOption {
@@ -1639,38 +1711,62 @@ class _TypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.textPrimary : AppColors.textSecondary;
+    final radius = BorderRadius.circular(16);
+    final color = selected || enabled
+        ? AppColors.textPrimary
+        : AppColors.textSecondary;
     return Opacity(
-      opacity: enabled ? 1 : 0.4,
+      opacity: enabled ? 1 : 0.38,
       child: Material(
-        color: selected ? AppColors.accent : AppColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? AppColors.accentGlow : AppColors.border,
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: selected
+                ? LinearGradient(
+                    colors: [
+                      AppColors.accent,
+                      Color.lerp(AppColors.accent, AppColors.surface, 0.35)!,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : enabled
+                ? const LinearGradient(
+                    colors: [AppColors.surfaceVariant, AppColors.surface],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  )
+                : null,
+            color: selected || enabled ? null : AppColors.surface,
+            borderRadius: radius,
+            border: Border.all(
+              color: selected
+                  ? AppColors.accentGlow.withValues(alpha: 0.7)
+                  : AppColors.border,
+            ),
           ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Column(
-              children: [
-                Icon(icon, size: 22, color: color),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+              child: Column(
+                children: [
+                  Icon(icon, size: 22, color: color),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
