@@ -10,7 +10,7 @@ import 'stamp_widget.dart';
 const _shapeName = {
   StampShape.hexagon: 'Esagono',
   StampShape.circle: 'Cerchio',
-  StampShape.octagon: 'Ottagono',
+  StampShape.square: 'Quadrato',
 };
 
 String stampTitle(int n) => '${_shapeName[stampKind(n).$2]} ${stampLabel(n)}';

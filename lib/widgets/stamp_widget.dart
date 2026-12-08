@@ -41,7 +41,7 @@ class _StampPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.miter
       ..color = color;
     Path polygon(int sides, double start) {
-      final q = shape == StampShape.octagon ? r / math.cos(math.pi / 8) : r;
+      final q = shape == StampShape.square ? r * math.sqrt2 : r;
       final p = Path();
       for (var i = 0; i < sides; i++) {
         final a = start + i * 2 * math.pi / sides;
@@ -56,8 +56,8 @@ class _StampPainter extends CustomPainter {
         canvas.drawCircle(c, r, ink);
       case StampShape.hexagon:
         canvas.drawPath(polygon(6, 0), ink);
-      case StampShape.octagon:
-        canvas.drawPath(polygon(8, math.pi / 8), ink);
+      case StampShape.square:
+        canvas.drawPath(polygon(4, math.pi / 4), ink);
     }
 
     // metà larghezza utile all'altezza y (in mm su 10), dentro il bordo
@@ -66,10 +66,7 @@ class _StampPainter extends CustomPainter {
       return switch (shape) {
         StampShape.circle => math.sqrt(math.max(math.pow(5 - m, 2) - y * y, 0)),
         StampShape.hexagon => 5 - y.abs() / math.sqrt(3) - m * 2 / math.sqrt(3),
-        StampShape.octagon => math.min(
-          5 - m,
-          5 + 5 * math.tan(math.pi / 8) - y.abs() - m * math.sqrt2,
-        ),
+        StampShape.square => 5 - m,
       };
     }
 

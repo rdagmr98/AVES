@@ -7,7 +7,7 @@ void main() {
     expect(stampKind(99).$1, 'C');
     expect(stampKind(100), ('B', StampShape.circle));
     expect(stampKind(899).$1, 'B');
-    expect(stampKind(900), ('A', StampShape.octagon));
+    expect(stampKind(900), ('A', StampShape.square));
     expect(stampLabel(7), '007');
   });
 

@@ -669,7 +669,7 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
   String svg(StampShape s) {
     const w = 0.9, r = 5 - w / 2;
     String poly(int n, double start) {
-      final q = s == StampShape.octagon ? r / math.cos(math.pi / 8) : r;
+      final q = s == StampShape.square ? r * math.sqrt2 : r;
       return [
         for (var i = 0; i < n; i++)
           '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
@@ -680,7 +680,7 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
     final shape = switch (s) {
       StampShape.circle => '<circle cx="5" cy="5" r="$r"',
       StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
-      StampShape.octagon => '<polygon points="${poly(8, math.pi / 8)}"',
+      StampShape.square => '<polygon points="${poly(4, math.pi / 4)}"',
     };
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
         '$shape fill="none" stroke="#1F2937" stroke-width="$w"/></svg>';

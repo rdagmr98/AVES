@@ -4,7 +4,7 @@
 /// Stesse fasce di `assegna_timbri.py` (cartella `MdQ nuovo timbri\_timbri`).
 library;
 
-enum StampShape { hexagon, circle, octagon }
+enum StampShape { hexagon, circle, square }
 
 /// Un timbro per persona, forma della categoria più alta: 1-99 C, 100-899 B
 /// (B1, B2 o entrambe: scorta intercambiabile), 900-999 solo A (la A3 con B o
@@ -12,7 +12,7 @@ enum StampShape { hexagon, circle, octagon }
 (String, StampShape) stampKind(int n) => switch (n) {
   < 100 => ('C', StampShape.hexagon),
   < 900 => ('B', StampShape.circle),
-  _ => ('A', StampShape.octagon),
+  _ => ('A', StampShape.square),
 };
 
 String stampLabel(int n) => n.toString().padLeft(3, '0');
