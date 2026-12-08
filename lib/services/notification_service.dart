@@ -4,7 +4,9 @@ import '../config/gh_config.dart';
 import '../models/activity_models.dart';
 import '../models/user_models.dart';
 import 'gh_db_service.dart';
-import 'web_notification_service.dart';
+// Fuori dal web (test su VM) lo stub: dart:html non compila.
+import 'web_notification_stub.dart'
+    if (dart.library.html) 'web_notification_service.dart';
 
 class NotificationService {
   final _db = GhDbService();

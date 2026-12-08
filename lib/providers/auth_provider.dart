@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/activity_models.dart';
 import '../models/reference_models.dart';
@@ -10,6 +11,12 @@ import '../services/currency_service.dart';
 import '../services/gh_db_service.dart';
 import '../services/notification_service.dart';
 import '../services/user_service.dart';
+
+// Qui e non in app.dart (che tira dentro codice solo web): così le schermate
+// si provano anche nei test su VM.
+final authProvider = ChangeNotifierProvider<AuthProvider>(
+  (ref) => AuthProvider(),
+);
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {

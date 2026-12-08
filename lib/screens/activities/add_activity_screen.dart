@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/activity_edit_dialog.dart';
-import '../../app.dart';
+import '../../providers/auth_provider.dart';
 import '../../constants/app_constants.dart';
 import '../../models/activity_models.dart';
 import '../../models/user_models.dart';
@@ -22,7 +23,6 @@ const _types = [
     label: 'Manutenzione',
     title: 'Attività manutentiva',
     hint: 'Lavoro eseguito su un elicottero per cui hai il privilegio.',
-    submit: 'Invia attività manutentiva',
     disabled: 'Nessun privilegio manutentivo assegnato.',
   ),
   (
@@ -30,7 +30,6 @@ const _types = [
     label: 'Volo',
     title: 'Attività di volo',
     hint: 'Ore di volo come equipaggio T o MTB.',
-    submit: 'Invia attività di volo',
     disabled: 'Nessuna abilitazione equipaggio T o MTB assegnata.',
   ),
   (
@@ -39,7 +38,6 @@ const _types = [
     title: 'Attività TOB',
     hint:
         'Volo come equipaggio TOB, con o senza capacità aggiuntiva. Le ore contano anche per le 3 ore a semestre.',
-    submit: 'Invia attività TOB',
     disabled: 'Nessuna abilitazione equipaggio TOB assegnata.',
   ),
   (
@@ -48,7 +46,6 @@ const _types = [
     title: 'Aggiornamento Seminario NAM e MHF',
     hint:
         'Inserisci la partecipazione al seminario biennale di Normativa Aeronautica Militare (NAM) e Military Human Factor (MHF) come da AER P 2005.',
-    submit: 'Invia richiesta seminario NAM/MHF',
     disabled: 'Nessun privilegio manutentivo assegnato.',
   ),
   (
@@ -57,7 +54,6 @@ const _types = [
     title: 'Altra attività tecnica',
     hint:
         'Studio manuali, ricambi, PCPA, documentazione, equipaggiamenti di missione: non serve un privilegio. Conta come giornata utile per i 6 mesi in 2 anni (P-66), non per la currency dei privilegi.',
-    submit: 'Invia attività',
     disabled: '',
   ),
 ];
@@ -66,10 +62,11 @@ const _types = [
 const _typeKeys = ['maintenance', 'flight', 'tob', 'seminar', 'useful'];
 
 class AddActivityScreen extends ConsumerStatefulWidget {
-  const AddActivityScreen({super.key, this.initialTab = 0});
+  const AddActivityScreen({super.key, this.initialTab});
 
-  /// 0 manutenzione, 1 volo, 2 TOB, 3 seminario, 4 altro.
-  final int initialTab;
+  /// 0 manutenzione, 1 volo, 2 TOB, 3 seminario, 4 altro; null = pagina
+  /// d'ingresso con la fila dei tipi, altrimenti si parte subito coi passi.
+  final int? initialTab;
 
   @override
   ConsumerState<AddActivityScreen> createState() => _AddActivityScreenState();
@@ -85,7 +82,13 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   final _flightHoursCtrl = TextEditingController();
   final _tobHoursCtrl = TextEditingController();
 
-  late int _type = widget.initialTab.clamp(0, 4);
+  late int _type = (widget.initialTab ?? 0).clamp(0, 4);
+
+  // Ingresso (fila dei tipi) → passi a tutto schermo → riepilogo dopo l'invio
+  // (richiesta 08/12: tecnici anziani, una domanda per schermata).
+  late bool _running = widget.initialTab != null;
+  int _step = 0;
+  Future<List<_Sent>>? _sent;
 
   int? _maintenanceHelicopterId;
   Set<int> _maintenancePrivilegeIds = {};
@@ -113,6 +116,19 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   int? _usefulHelicopterId;
 
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Ore (rotelle) e numero dell'ordine di lavoro: «Avanti» si riaccende.
+    for (final c in [_flightHoursCtrl, _tobHoursCtrl, _maintenanceOrdLavCtrl]) {
+      c.addListener(_refresh);
+    }
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -161,36 +177,39 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     setState(() => _saving = true);
     try {
       // Un'attività per privilegio: la currency è calcolata per privilegio.
+      final ids = <int>[];
       for (final privilegeId in _maintenancePrivilegeIds) {
-        await _service.addMaintenanceActivity(
-          MaintenanceActivity(
-            userId: user.id,
-            helicopterTypeId: _maintenanceHelicopterId!,
-            privilegeTypeId: privilegeId,
-            licenseTypeId: _maintenanceLicenseId,
-            activityDate: _maintenanceIsWorkOrder
-                ? (_maintenanceDateTo ?? _maintenanceDate)
-                : _maintenanceDate,
-            dateFrom: _maintenanceIsWorkOrder ? _maintenanceDateFrom : null,
-            dateTo: _maintenanceIsWorkOrder ? _maintenanceDateTo : null,
-            description: _maintenanceDescCtrl.text.trim().isEmpty
-                ? null
-                : _maintenanceDescCtrl.text.trim(),
-            activityType: null,
-            matricolaMilitare: _maintenanceMatricolaCtrl.text.trim().isEmpty
-                ? null
-                : _maintenanceMatricolaCtrl.text.trim(),
-            numeroCorrozzella: _maintenanceNumCarrCtrl.text.trim().isEmpty
-                ? null
-                : _maintenanceNumCarrCtrl.text.trim(),
-            ordineLavoro: _maintenanceOrdLavCtrl.text.trim().isEmpty
-                ? null
-                : _maintenanceOrdLavCtrl.text.trim(),
-            submittedBy: user.id,
+        ids.add(
+          await _service.addMaintenanceActivity(
+            MaintenanceActivity(
+              userId: user.id,
+              helicopterTypeId: _maintenanceHelicopterId!,
+              privilegeTypeId: privilegeId,
+              licenseTypeId: _maintenanceLicenseId,
+              activityDate: _maintenanceIsWorkOrder
+                  ? (_maintenanceDateTo ?? _maintenanceDate)
+                  : _maintenanceDate,
+              dateFrom: _maintenanceIsWorkOrder ? _maintenanceDateFrom : null,
+              dateTo: _maintenanceIsWorkOrder ? _maintenanceDateTo : null,
+              description: _maintenanceDescCtrl.text.trim().isEmpty
+                  ? null
+                  : _maintenanceDescCtrl.text.trim(),
+              activityType: null,
+              matricolaMilitare: _maintenanceMatricolaCtrl.text.trim().isEmpty
+                  ? null
+                  : _maintenanceMatricolaCtrl.text.trim(),
+              numeroCorrozzella: _maintenanceNumCarrCtrl.text.trim().isEmpty
+                  ? null
+                  : _maintenanceNumCarrCtrl.text.trim(),
+              ordineLavoro: _maintenanceOrdLavCtrl.text.trim().isEmpty
+                  ? null
+                  : _maintenanceOrdLavCtrl.text.trim(),
+              submittedBy: user.id,
+            ),
           ),
         );
       }
-      _finishSubmit();
+      _finishSubmit(ids);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -244,7 +263,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     }
     setState(() => _saving = true);
     try {
-      await _service.addFlightActivity(
+      final id = await _service.addFlightActivity(
         FlightActivity(
           userId: user.id,
           helicopterTypeId: _flightHelicopterId!,
@@ -257,7 +276,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           submittedBy: user.id,
         ),
       );
-      _finishSubmit();
+      _finishSubmit([id]);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -295,7 +314,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     setState(() => _saving = true);
     try {
       // Senza capacità = volo base TOB: resta tra le attività TOB.
-      await _service.addTobActivity(
+      final id = await _service.addTobActivity(
         TobActivity(
           userId: user.id,
           helicopterTypeId: _tobHelicopterId!,
@@ -306,7 +325,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           submittedBy: user.id,
         ),
       );
-      _finishSubmit();
+      _finishSubmit([id]);
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -318,7 +337,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Future<void> _submitSeminar(UserProfile user) async {
     setState(() => _saving = true);
     try {
-      await _service.addSeminarActivity(
+      final id = await _service.addSeminarActivity(
         SeminarActivity(
           userId: user.id,
           seminarType: 'NAM_MHF',
@@ -329,16 +348,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           submittedBy: user.id,
         ),
       );
-      if (mounted) {
-        setState(() => _saving = false);
-        _seminarDescCtrl.clear();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Seminario inviato per la validazione.'),
-          ),
-        );
-        context.go('/activities/my?type=${_typeKeys[_type]}');
-      }
+      _finishSubmit([id]);
     } catch (e) {
       if (mounted) setState(() => _saving = false);
       _showMessage(e.toString());
@@ -352,7 +362,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     }
     setState(() => _saving = true);
     try {
-      await _service.addUsefulActivity(
+      final id = await _service.addUsefulActivity(
         UsefulActivity(
           userId: user.id,
           activityKind: _usefulKind!,
@@ -364,16 +374,25 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           submittedBy: user.id,
         ),
       );
-      _finishSubmit();
+      _finishSubmit([id]);
     } catch (e) {
       if (mounted) setState(() => _saving = false);
       _showMessage(e.toString());
     }
   }
 
-  void _finishSubmit() {
+  /// Dopo l'invio: riepilogo delle righe appena create, campi puliti per
+  /// «Aggiungi un'altra» (elicottero e privilegi restano scelti).
+  void _finishSubmit(List<int> ids) {
+    if (!mounted) return;
+    final now = DateTime.now();
     setState(() {
       _saving = false;
+      _running = false;
+      _step = 0;
+      _sent = _loadSent(_type, ids);
+      _maintenanceDate = _flightDate = _tobDate = _seminarDate = _usefulDate =
+          now;
       _maintenanceIsWorkOrder = false;
       _maintenanceDateFrom = null;
       _maintenanceDateTo = null;
@@ -388,14 +407,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     _flightDescCtrl.clear();
     _tobDescCtrl.clear();
     _usefulDescCtrl.clear();
+    _seminarDescCtrl.clear();
     _flightHoursCtrl.clear();
     _tobHoursCtrl.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Attività inserita e inviata per la validazione.'),
-      ),
-    );
-    context.go('/activities/my?type=${_typeKeys[_type]}');
   }
 
   void _showMessage(String message) {
@@ -523,6 +537,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _usefulHelicopterId = null;
     }
 
+    _type = type;
     final aircraft = [
       for (final a in GhDbService().aircraft)
         if (a['helicopter_type_id'] == _maintenanceHelicopterId) a,
@@ -534,88 +549,116 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         .where((a) => '${a['carrozzella']}' == carr)
         .firstOrNull;
 
+    // Scelta singola: si passa da soli alla domanda dopo.
+    void pick(VoidCallback change) => setState(() {
+      change();
+      _step++;
+    });
     Widget choices(
       List<_HelicopterOption> options,
       int? selected,
       ValueSetter<int> set,
     ) => BigChoices(
+      columns: 1,
       children: [
         for (final o in options)
           BigChoice(
             label: o.name,
             selected: o.id == selected,
-            onTap: () => setState(() => set(o.id)),
+            onTap: () => pick(() => set(o.id)),
           ),
       ],
     );
     Widget note(TextEditingController c, {String? hint}) => TextField(
       controller: c,
-      minLines: 2,
-      maxLines: 4,
+      minLines: 3,
+      maxLines: 6,
       style: const TextStyle(fontSize: 18),
       decoration: InputDecoration(hintText: hint ?? 'Scrivi qui'),
     );
-    Widget day(DateTime? date, ValueSetter<DateTime> set) =>
-        DayPicker(date: date, onChanged: (d) => setState(() => set(d)));
+    Widget day(DateTime? date, ValueSetter<DateTime> set, {bool next = true}) =>
+        DayPicker(
+          date: date,
+          onChanged: (d) => next ? pick(() => set(d)) : setState(() => set(d)),
+        );
     const muted = TextStyle(fontSize: 16, color: AppColors.textSecondary);
+    _Step heliStep(
+      List<_HelicopterOption> options,
+      int? id,
+      ValueSetter<int> set,
+    ) => _Step(
+      'Su quale elicottero?',
+      [choices(options, id, set)],
+      skip: options.length == 1,
+      ready: id != null,
+    );
+    final olReady =
+        _maintenanceDateFrom != null &&
+        _maintenanceDateTo != null &&
+        !_maintenanceDateTo!.isBefore(_maintenanceDateFrom!) &&
+        _maintenanceOrdLavCtrl.text.trim().isNotEmpty;
+    final flightMin = parseHours(_flightHoursCtrl.text) ?? 0;
+    final tobMin = parseHours(_tobHoursCtrl.text) ?? 0;
 
-    final sections = switch (type) {
-      0 => <_Section>[
-        _Section('Elicottero', [
-          choices(
-            maintenanceHelicopters,
-            _maintenanceHelicopterId,
-            (id) => _maintenanceHelicopterId = id,
-          ),
-        ]),
+    final steps = switch (type) {
+      0 => <_Step>[
+        heliStep(
+          maintenanceHelicopters,
+          _maintenanceHelicopterId,
+          (id) => _maintenanceHelicopterId = id,
+        ),
         if (_maintenanceNeedsLicense)
-          _Section('Categoria', [
+          _Step('Con quale categoria?', ready: _maintenanceLicenseId != null, [
             choices(
               maintenanceCats,
               _maintenanceLicenseId,
               (id) => _maintenanceLicenseId = id,
             ),
           ]),
-        _Section('Privilegi esercitati', [
-          if (filteredPrivileges.isEmpty)
-            Text(
-              _maintenanceHelicopterId == null
-                  ? 'Scegli prima l\'elicottero.'
-                  : _maintenanceNeedsLicense && _maintenanceLicenseId == null
-                  ? 'Scegli prima la categoria.'
-                  : 'Nessun privilegio assegnato su questo elicottero.',
-              style: muted,
-            )
-          else ...[
-            if (filteredPrivileges.length > 1)
+        _Step(
+          'Quali privilegi hai esercitato?',
+          skip: filteredPrivileges.length == 1,
+          ready: _maintenancePrivilegeIds.isNotEmpty,
+          [
+            if (filteredPrivileges.isEmpty)
+              const Text(
+                'Nessun privilegio assegnato su questo elicottero.',
+                style: muted,
+              )
+            else ...[
               const Padding(
-                padding: EdgeInsets.only(bottom: 8),
+                padding: EdgeInsets.only(bottom: 10),
                 child: Text('Puoi toccarne più di uno.', style: muted),
               ),
-            BigChoices(
-              children: [
-                for (final e in filteredPrivileges.entries)
-                  BigChoice(
-                    label: e.value,
-                    selected: _maintenancePrivilegeIds.contains(e.key),
-                    onTap: () => setState(() {
-                      _maintenancePrivilegeIds = {..._maintenancePrivilegeIds};
-                      if (!_maintenancePrivilegeIds.remove(e.key)) {
-                        _maintenancePrivilegeIds.add(e.key);
-                      }
-                    }),
-                  ),
-              ],
-            ),
+              BigChoices(
+                columns: 1,
+                children: [
+                  for (final e in filteredPrivileges.entries)
+                    BigChoice(
+                      label: e.value,
+                      selected: _maintenancePrivilegeIds.contains(e.key),
+                      onTap: () => setState(() {
+                        _maintenancePrivilegeIds = {
+                          ..._maintenancePrivilegeIds,
+                        };
+                        if (!_maintenancePrivilegeIds.remove(e.key)) {
+                          _maintenancePrivilegeIds.add(e.key);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ]),
-        _Section('Quando', [
+        ),
+        _Step('Un giorno solo o un ordine di lavoro?', [
           BigChoices(
+            columns: 1,
             children: [
               BigChoice(
-                label: 'Un giorno',
+                label: 'Un giorno solo',
                 selected: !_maintenanceIsWorkOrder,
-                onTap: () => setState(() {
+                onTap: () => pick(() {
                   _maintenanceIsWorkOrder = false;
                   _maintenanceDateFrom = null;
                   _maintenanceDateTo = null;
@@ -624,23 +667,34 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
               ),
               BigChoice(
                 label: 'Ordine di lavoro',
-                sub: 'più giorni',
+                sub: 'più giorni, con il numero dell\'ordine',
                 selected: _maintenanceIsWorkOrder,
-                onTap: () => setState(() => _maintenanceIsWorkOrder = true),
+                onTap: () => pick(() => _maintenanceIsWorkOrder = true),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          if (!_maintenanceIsWorkOrder)
-            day(_maintenanceDate, (d) => _maintenanceDate = d)
-          else ...[
+        ]),
+        if (!_maintenanceIsWorkOrder)
+          _Step('In che giorno?', [
+            day(_maintenanceDate, (d) => _maintenanceDate = d),
+          ])
+        else
+          _Step('Ordine di lavoro', ready: olReady, [
             LabeledField(
               label: 'Primo giorno',
-              child: day(_maintenanceDateFrom, (d) => _maintenanceDateFrom = d),
+              child: day(
+                _maintenanceDateFrom,
+                (d) => _maintenanceDateFrom = d,
+                next: false,
+              ),
             ),
             LabeledField(
               label: 'Ultimo giorno',
-              child: day(_maintenanceDateTo, (d) => _maintenanceDateTo = d),
+              child: day(
+                _maintenanceDateTo,
+                (d) => _maintenanceDateTo = d,
+                next: false,
+              ),
             ),
             LabeledField(
               label: 'Numero ordine di lavoro',
@@ -649,208 +703,213 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                 style: const TextStyle(fontSize: 20),
               ),
             ),
-          ],
-        ]),
-        _Section('Carrozzella', optional: true, [
-          if (aircraft.isNotEmpty) ...[
-            BigChoices(
-              columns: 4,
-              children: [
-                for (final a in aircraft)
-                  BigChoice(
-                    label: '${a['carrozzella']}',
-                    check: false,
-                    selected: a == listed,
-                    onTap: () => setState(() {
-                      final off = a == listed;
-                      _maintenanceNumCarrCtrl.text = off
-                          ? ''
-                          : '${a['carrozzella']}';
-                      _maintenanceMatricolaCtrl.text = off
-                          ? ''
-                          : a['matricola'] as String? ?? '';
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-          ],
-          TextField(
-            controller: _maintenanceNumCarrCtrl,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(fontSize: 20),
-            onChanged: (v) => setState(() {
-              final m = aircraft
-                  .where((a) => '${a['carrozzella']}' == v.trim())
-                  .firstOrNull;
-              // matricola dell'elenco solo per una carrozzella dell'elenco
-              if (m != null) {
-                _maintenanceMatricolaCtrl.text =
-                    m['matricola'] as String? ?? '';
-              } else if (aircraft.any(
-                (a) => a['matricola'] == _maintenanceMatricolaCtrl.text,
-              )) {
-                _maintenanceMatricolaCtrl.clear();
-              }
-            }),
-            decoration: InputDecoration(
-              hintText: aircraft.isEmpty
-                  ? 'Numero di carrozzella'
-                  : 'Non è in elenco? Scrivi il numero',
-            ),
-          ),
-          if (listed != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Matricola ${listed['matricola'] ?? '-'}',
-                textAlign: TextAlign.center,
-                style: muted,
+          ]),
+        _Step(
+          'Su quale carrozzella?',
+          optional: true,
+          filled: carr.isNotEmpty,
+          [
+            if (aircraft.isNotEmpty) ...[
+              BigChoices(
+                columns: 4,
+                children: [
+                  for (final a in aircraft)
+                    BigChoice(
+                      label: '${a['carrozzella']}',
+                      check: false,
+                      selected: a == listed,
+                      onTap: () => pick(() {
+                        _maintenanceNumCarrCtrl.text = '${a['carrozzella']}';
+                        _maintenanceMatricolaCtrl.text =
+                            a['matricola'] as String? ?? '';
+                      }),
+                    ),
+                ],
               ),
-            )
-          else if (carr.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: LabeledField(
-                label: 'Matricola militare',
-                optional: true,
-                child: TextField(
-                  controller: _maintenanceMatricolaCtrl,
-                  style: const TextStyle(fontSize: 20),
-                  decoration: const InputDecoration(hintText: 'es. MM80588'),
+              const SizedBox(height: 14),
+            ],
+            TextField(
+              controller: _maintenanceNumCarrCtrl,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(fontSize: 20),
+              onChanged: (v) => setState(() {
+                final m = aircraft
+                    .where((a) => '${a['carrozzella']}' == v.trim())
+                    .firstOrNull;
+                // matricola dell'elenco solo per una carrozzella dell'elenco
+                if (m != null) {
+                  _maintenanceMatricolaCtrl.text =
+                      m['matricola'] as String? ?? '';
+                } else if (aircraft.any(
+                  (a) => a['matricola'] == _maintenanceMatricolaCtrl.text,
+                )) {
+                  _maintenanceMatricolaCtrl.clear();
+                }
+              }),
+              decoration: InputDecoration(
+                hintText: aircraft.isEmpty
+                    ? 'Numero di carrozzella'
+                    : 'Non è in elenco? Scrivi il numero',
+              ),
+            ),
+            if (listed != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Matricola ${listed['matricola'] ?? '-'}',
+                  textAlign: TextAlign.center,
+                  style: muted,
+                ),
+              )
+            else if (carr.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: LabeledField(
+                  label: 'Matricola militare',
+                  optional: true,
+                  child: TextField(
+                    controller: _maintenanceMatricolaCtrl,
+                    style: const TextStyle(fontSize: 20),
+                    decoration: const InputDecoration(hintText: 'es. MM80588'),
+                  ),
                 ),
               ),
-            ),
-        ]),
-        _Section('Che lavoro hai fatto', optional: true, [
+          ],
+        ),
+        _Step('Che lavoro hai fatto?', optional: true, [
           note(_maintenanceDescCtrl),
         ]),
       ],
-      1 => <_Section>[
-        _Section('Elicottero', [
-          choices(
-            flightHelicopters,
-            _flightHelicopterId,
-            (id) => _flightHelicopterId = id,
-          ),
+      1 => <_Step>[
+        heliStep(
+          flightHelicopters,
+          _flightHelicopterId,
+          (id) => _flightHelicopterId = id,
+        ),
+        _Step('In che giorno hai volato?', [
+          day(_flightDate, (d) => _flightDate = d),
         ]),
-        _Section('Giorno del volo', [day(_flightDate, (d) => _flightDate = d)]),
-        _Section('Ore di volo', [
+        _Step('Quanto hai volato?', ready: flightMin > 0, [
           HoursWheel(
             key: const ValueKey('flight'),
             controller: _flightHoursCtrl,
           ),
         ]),
         if (isMdbFlightHelicopter)
-          _Section('Attività a fuoco (poligono)?', [
+          _Step('Attività a fuoco (poligono)?', [
             BigChoices(
               children: [
                 BigChoice(
                   label: 'No',
                   selected: !_flightIsPoligono,
-                  onTap: () => setState(() => _flightIsPoligono = false),
+                  onTap: () => pick(() => _flightIsPoligono = false),
                 ),
                 BigChoice(
-                  label: 'Sì, poligono',
+                  label: 'Sì',
                   selected: _flightIsPoligono,
-                  onTap: () => setState(() => _flightIsPoligono = true),
+                  onTap: () => pick(() => _flightIsPoligono = true),
                 ),
               ],
             ),
           ]),
-        _Section('Note', optional: true, [note(_flightDescCtrl)]),
+        _Step('Note', optional: true, [note(_flightDescCtrl)]),
       ],
-      2 => <_Section>[
-        _Section('Elicottero', [
-          choices(
-            tobHelicopters,
-            _tobHelicopterId,
-            (id) => _tobHelicopterId = id,
-          ),
+      2 => <_Step>[
+        heliStep(
+          tobHelicopters,
+          _tobHelicopterId,
+          (id) => _tobHelicopterId = id,
+        ),
+        _Step('In che giorno hai volato?', [
+          day(_tobDate, (d) => _tobDate = d),
         ]),
-        _Section('Giorno del volo', [day(_tobDate, (d) => _tobDate = d)]),
-        _Section('Ore di volo', [
+        _Step('Quanto hai volato?', ready: tobMin > 0, [
           HoursWheel(key: const ValueKey('tob'), controller: _tobHoursCtrl),
         ]),
         if (filteredCapabilities.isNotEmpty)
-          _Section('Capacità aggiuntiva', [
+          _Step('Con una capacità aggiuntiva?', [
             BigChoices(
+              columns: 1,
               children: [
                 BigChoice(
-                  label: 'Nessuna, solo volo',
+                  label: 'No, solo volo',
                   selected: _tobCapabilityId == null,
-                  onTap: () => setState(() => _tobCapabilityId = null),
+                  onTap: () => pick(() => _tobCapabilityId = null),
                 ),
                 for (final c in filteredCapabilities)
                   BigChoice(
                     label: c.capabilityName,
                     selected: _tobCapabilityId == c.tobCapabilityId,
                     onTap: () =>
-                        setState(() => _tobCapabilityId = c.tobCapabilityId),
+                        pick(() => _tobCapabilityId = c.tobCapabilityId),
                   ),
               ],
             ),
           ]),
-        _Section('Note', optional: true, [note(_tobDescCtrl)]),
+        _Step('Note', optional: true, [note(_tobDescCtrl)]),
       ],
-      3 => <_Section>[
-        _Section('Giorno del seminario', [
+      3 => <_Step>[
+        _Step('In che giorno c\'era il seminario?', [
           day(_seminarDate, (d) => _seminarDate = d),
         ]),
-        _Section('Note', optional: true, [
+        _Step('Note', optional: true, [
           note(
             _seminarDescCtrl,
             hint: 'es. Sede: CAAE Viterbo - Nr. ordine giornale ...',
           ),
         ]),
       ],
-      4 => <_Section>[
-        _Section('Che cosa hai fatto', [
+      _ => <_Step>[
+        _Step('Che cosa hai fatto?', ready: _usefulKind != null, [
           BigChoices(
+            columns: 1,
             children: [
               for (final kind in usefulActivityKinds)
                 BigChoice(
                   label: kind,
                   selected: _usefulKind == kind,
-                  onTap: () => setState(() => _usefulKind = kind),
+                  onTap: () => pick(() => _usefulKind = kind),
                 ),
             ],
           ),
         ]),
-        _Section('Giorno', [day(_usefulDate, (d) => _usefulDate = d)]),
-        if (usefulHelicopters.isNotEmpty)
-          _Section('Elicottero', optional: true, [
+        _Step('In che giorno?', [day(_usefulDate, (d) => _usefulDate = d)]),
+        _Step(
+          'Su quale elicottero?',
+          skip: usefulHelicopters.isEmpty,
+          optional: true,
+          filled: _usefulHelicopterId != null,
+          [
             BigChoices(
               children: [
                 for (final h in usefulHelicopters)
                   BigChoice(
                     label: h.name,
                     selected: _usefulHelicopterId == h.id,
-                    onTap: () => setState(
-                      () => _usefulHelicopterId = _usefulHelicopterId == h.id
-                          ? null
-                          : h.id,
-                    ),
+                    onTap: () => pick(() => _usefulHelicopterId = h.id),
                   ),
               ],
             ),
-          ]),
-        _Section('Descrizione', optional: true, [note(_usefulDescCtrl)]),
-      ],
-      _ => const <_Section>[],
-    };
-
-    final blocks = [
-      for (var i = 0; i < sections.length; i++)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StepTitle(i + 1, sections[i].title, optional: sections[i].optional),
-            ...sections[i].children,
           ],
         ),
-    ];
+        _Step('Descrizione', optional: true, [note(_usefulDescCtrl)]),
+      ],
+    };
 
+    if (_sent != null) return _summary(type);
+    if (!_running) return _landing(enabled, type);
+
+    final visible = steps.where((s) => !s.skip).toList();
+    final step = _step.clamp(0, visible.length - 1);
+    final current = visible[step];
+    final last = step == visible.length - 1;
+    void back() => setState(() {
+      if (step == 0) {
+        _running = false;
+      } else {
+        _step = step - 1;
+      }
+    });
     final submit = switch (type) {
       0 => _submitMaintenance,
       1 => _submitFlight,
@@ -859,94 +918,404 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _ => _submitUseful,
     };
 
-    // Solo i tipi abilitati, a pulsanti grandi (al massimo 3 per riga).
-    final shown = [
-      for (var i = 0; i < _types.length; i++)
-        if (enabled[i]) i,
-    ];
-    // Da PC: pagina larga e sezioni su due colonne, nell'ordine.
-    final desk = desktopWidth(context);
-    final half = (blocks.length + 1) ~/ 2;
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
-        title: const Text('Nuova attività'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: desk ?? 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BigChoices(
-                    columns: shown.length > 3 ? 3 : shown.length,
-                    children: [
-                      for (final i in shown)
-                        _TypeTile(
-                          icon: _types[i].icon,
-                          label: _types[i].label,
-                          selected: i == type,
-                          onTap: () => setState(() => _type = i),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FormHeader(
-                            icon: _types[type].icon,
-                            title: _types[type].title,
-                            hint: _types[type].hint,
-                          ),
-                          if (desk == null)
-                            ...blocks
-                          else
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: blocks.sublist(0, half),
-                                  ),
-                                ),
-                                const SizedBox(width: 24),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: blocks.sublist(half),
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    // Indietro del telefono: domanda precedente, poi la fila dei tipi.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: step == 0 ? 'Torna ai tipi' : 'Domanda precedente',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: back,
+          ),
+          title: Row(
+            children: [
+              Icon(_types[type].icon, size: 22),
+              const SizedBox(width: 10),
+              Flexible(child: Text(_types[type].label)),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Esci',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => setState(() => _running = false),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value: (step + 1) / visible.length,
+              minHeight: 4,
+              color: AppColors.accentGlow,
+              backgroundColor: AppColors.border,
             ),
           ),
-        ],
-      ),
-      bottomNavigationBar: SaveBar(
-        label: _types[type].submit,
-        icon: Icons.send_rounded,
-        saving: _saving,
-        onPressed: () => submit(user),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Domanda ${step + 1} di ${visible.length}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      current.question,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        height: 1.2,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (current.optional)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Non è obbligatorio: se non serve vai avanti.',
+                          style: muted,
+                        ),
+                      ),
+                    const SizedBox(height: 22),
+                    ...current.children,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: last
+            ? SaveBar(
+                label: 'Invia',
+                icon: Icons.send_rounded,
+                saving: _saving,
+                onPressed: () => submit(user),
+              )
+            : Opacity(
+                opacity: current.ready ? 1 : 0.5,
+                child: SaveBar(
+                  label: current.optional && !current.filled
+                      ? 'Salta'
+                      : 'Avanti',
+                  icon: Icons.arrow_forward_rounded,
+                  saving: false,
+                  onPressed: () => current.ready
+                      ? setState(() => _step = step + 1)
+                      : _showMessage('Prima rispondi alla domanda.'),
+                ),
+              ),
       ),
     );
   }
+
+  /// Pagina d'ingresso: la fila dei tipi com'era prima; un tocco apre i passi.
+  Widget _landing(List<bool> enabled, int type) => Scaffold(
+    appBar: AppBar(
+      leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
+      title: const Text('Nuova attività'),
+    ),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    for (var i = 0; i < _types.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      // Larghezza secondo l'etichetta: a 360 dp anche
+                      // «Manutenzione» resta a 12 px con cinque tessere.
+                      Expanded(
+                        flex: _types[i].label.length + 4,
+                        child: _TypeTile(
+                          icon: _types[i].icon,
+                          label: _types[i].label,
+                          selected: false,
+                          enabled: enabled[i],
+                          onTap: () => enabled[i]
+                              ? setState(() {
+                                  _type = i;
+                                  _step = 0;
+                                  _running = true;
+                                })
+                              : _showMessage(_types[i].disabled),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 28),
+                const Icon(
+                  Icons.touch_app_outlined,
+                  size: 48,
+                  color: AppColors.textHint,
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Tocca il tipo di attività.\nUna domanda alla volta.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Righe appena inviate, rilette dal servizio (codici e nomi già pronti).
+  Future<List<_Sent>> _loadSent(int type, List<int> ids) async {
+    final userId = ref.read(authProvider).userProfile!.id;
+    final df = DateFormat('EEEE d MMMM yyyy', 'it');
+    final short = DateFormat('d/M/yyyy');
+    String? text(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
+    return switch (type) {
+      0 => [
+        for (final a in await _service.getUserMaintenanceActivities(userId))
+          if (ids.contains(a.id))
+            _Sent(
+              a.id!,
+              '${a.helicopterCode} · ${a.privilegeName}',
+              [
+                a.dateFrom != null && a.dateTo != null
+                    ? 'Dal ${short.format(a.dateFrom!)} al ${short.format(a.dateTo!)}'
+                    : df.format(a.activityDate),
+                if (text(a.ordineLavoro) != null)
+                  'Ordine di lavoro ${a.ordineLavoro}',
+                if (text(a.numeroCorrozzella) != null)
+                  'Carrozzella ${a.numeroCorrozzella}'
+                      '${text(a.matricolaMilitare) != null ? ' · ${a.matricolaMilitare}' : ''}',
+                ?text(a.description),
+              ],
+              a.isValidated,
+              () => editMaintenanceActivity(context, a, pendingOnly: true),
+              () => _service.deleteMaintenanceActivity(a.id!),
+            ),
+      ],
+      1 => [
+        for (final a in await _service.getUserFlightActivities(userId))
+          if (ids.contains(a.id))
+            _Sent(
+              a.id!,
+              '${a.helicopterCode} · ${describeHours(a.flightHours)}',
+              [
+                df.format(a.activityDate),
+                if (a.isPoligono) 'Poligono',
+                ?text(a.description),
+              ],
+              a.isValidated,
+              () => editFlightActivity(context, a, pendingOnly: true),
+              () => _service.deleteFlightActivity(a.id!),
+            ),
+      ],
+      2 => [
+        for (final a in await _service.getUserTobActivities(userId))
+          if (ids.contains(a.id))
+            _Sent(
+              a.id!,
+              '${a.helicopterCode} · ${describeHours(a.flightHours)}',
+              [
+                df.format(a.activityDate),
+                text(a.capabilityName) ?? 'Volo base TOB',
+                ?text(a.description),
+              ],
+              a.isValidated,
+              () => editTobActivity(context, a, pendingOnly: true),
+              () => _service.deleteTobActivity(a.id!),
+            ),
+      ],
+      3 => [
+        for (final a in await _service.getUserSeminarActivities(userId))
+          if (ids.contains(a.id))
+            _Sent(
+              a.id!,
+              'Seminario NAM e MHF',
+              [df.format(a.seminarDate), ?text(a.description)],
+              a.isValidated,
+              () => editSeminarActivity(context, a, pendingOnly: true),
+              () => _service.deleteSeminarActivity(a.id!),
+            ),
+      ],
+      _ => [
+        for (final a in await _service.getUserUsefulActivities(userId))
+          if (ids.contains(a.id))
+            _Sent(
+              a.id!,
+              a.activityKind,
+              [
+                df.format(a.activityDate),
+                if (text(a.helicopterCode) != null) a.helicopterCode,
+                ?text(a.description),
+              ],
+              a.isValidated,
+              () => editUsefulActivity(context, a, pendingOnly: true),
+              () => _service.deleteUsefulActivity(a.id!),
+            ),
+      ],
+    };
+  }
+
+  Future<void> _editSent(_Sent s, int type, List<int> ids) async {
+    String? message;
+    try {
+      if (!await s.edit()) return;
+      message = 'Attività modificata.';
+    } catch (e) {
+      message = e.toString().replaceFirst('Exception: ', '');
+    }
+    if (!mounted) return;
+    setState(() => _sent = _loadSent(type, ids));
+    _showMessage(message);
+  }
+
+  Future<void> _deleteSent(_Sent s, int type, List<int> ids) async {
+    if (!await confirmAction(
+      context,
+      'Eliminare l\'attività?',
+      s.title,
+      'Elimina',
+    )) {
+      return;
+    }
+    await s.delete();
+    if (!mounted) return;
+    setState(() => _sent = _loadSent(type, ids));
+    _showMessage('Attività eliminata.');
+  }
+
+  /// Dopo l'invio: l'attività com'è stata salvata, con Modifica ed Elimina
+  /// finché non è validata, e le strade per continuare.
+  Widget _summary(int type) => Scaffold(
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: const Text('Attività inviata'),
+    ),
+    body: FutureBuilder<List<_Sent>>(
+      future: _sent,
+      builder: (context, snap) {
+        final items = snap.data;
+        final ids = [for (final s in items ?? const <_Sent>[]) s.id];
+        const big = TextStyle(fontSize: 18, fontWeight: FontWeight.w700);
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      items != null && items.isEmpty
+                          ? Icons.delete_outline_rounded
+                          : Icons.check_circle_rounded,
+                      size: 72,
+                      color: items != null && items.isEmpty
+                          ? AppColors.textHint
+                          : AppColors.currencyValid,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      items != null && items.isEmpty
+                          ? 'Attività eliminata'
+                          : 'Inviata',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (items == null || items.isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Ora la valida un amministratore. Fino ad allora '
+                          'puoi modificarla o eliminarla.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 20),
+                    if (items == null)
+                      const Center(child: CircularProgressIndicator()),
+                    for (final s in items ?? const <_Sent>[])
+                      _SentCard(
+                        sent: s,
+                        onEdit: () => _editSent(s, type, ids),
+                        onDelete: () => _deleteSent(s, type, ids),
+                      ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      height: 60,
+                      child: FilledButton.icon(
+                        onPressed: () => setState(() {
+                          _sent = null;
+                          _step = 0;
+                          _running = true;
+                        }),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text(
+                          'Aggiungi un\'altra attività',
+                          style: big,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 56,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.go(
+                          '/activities/my?type=${_typeKeys[type]}',
+                        ),
+                        icon: const Icon(Icons.list_alt_rounded),
+                        label: const Text(
+                          'Le mie attività, anche le validate',
+                          style: TextStyle(fontSize: 17),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => context.go('/dashboard'),
+                      child: const Text(
+                        'Torna alla home',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
   List<_HelicopterOption> _uniqueHelicoptersFromPrivileges(
     List<UserPrivilege> privileges,
@@ -977,13 +1346,134 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   }
 }
 
-/// Sezione numerata del modulo; [optional] = «(se serve)» nel titolo.
-class _Section {
-  const _Section(this.title, this.children, {this.optional = false});
+/// Una domanda a tutto schermo. [skip]: risposta già data da sola (unica
+/// opzione); [ready]: si può andare avanti; [optional]: «Salta» finché
+/// [filled] è falso.
+class _Step {
+  const _Step(
+    this.question,
+    this.children, {
+    this.skip = false,
+    this.ready = true,
+    this.optional = false,
+    this.filled = false,
+  });
 
-  final String title;
+  final String question;
   final List<Widget> children;
+  final bool skip;
+  final bool ready;
   final bool optional;
+  final bool filled;
+}
+
+/// Riga appena inviata, per il riepilogo.
+class _Sent {
+  const _Sent(
+    this.id,
+    this.title,
+    this.lines,
+    this.validated,
+    this.edit,
+    this.delete,
+  );
+
+  final int id;
+  final String title;
+  final List<String> lines;
+  final bool validated;
+  final Future<bool> Function() edit;
+  final Future<void> Function() delete;
+}
+
+class _SentCard extends StatelessWidget {
+  const _SentCard({
+    required this.sent,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final _Sent sent;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            sent.validated ? 'VALIDATA' : 'IN ATTESA DI VALIDAZIONE',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+              color: sent.validated
+                  ? AppColors.currencyValid
+                  : AppColors.currencyWarning,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sent.title,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          for (final l in sent.lines)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(l, style: const TextStyle(fontSize: 16)),
+            ),
+          if (!sent.validated) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text(
+                        'Modifica',
+                        style: TextStyle(fontSize: 17),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      onPressed: onDelete,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.currencyExpired,
+                        side: const BorderSide(
+                          color: AppColors.currencyExpired,
+                        ),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text(
+                        'Elimina',
+                        style: TextStyle(fontSize: 17),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class _HelicopterOption {
@@ -1003,47 +1493,51 @@ class _TypeTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
+    required this.enabled,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.textPrimary : AppColors.textSecondary;
-    return Material(
-      color: selected ? AppColors.accent : AppColors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected ? AppColors.accentGlow : AppColors.border,
-          width: 2,
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Material(
+        color: selected ? AppColors.accent : AppColors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? AppColors.accentGlow : AppColors.border,
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-          child: Column(
-            children: [
-              Icon(icon, size: 30, color: color),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              children: [
+                Icon(icon, size: 22, color: color),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

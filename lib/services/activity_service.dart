@@ -129,11 +129,13 @@ class ActivityService {
         'user_profiles': _findUser(item['user_id'] as String),
       });
 
-  Future<void> addMaintenanceActivity(MaintenanceActivity act) async {
+  /// Id della nuova riga (riepilogo dopo l'invio).
+  Future<int> addMaintenanceActivity(MaintenanceActivity act) async {
     final rows = _db.maintenanceActs;
     final now = DateTime.now().toIso8601String();
+    final id = _nextId(rows);
     rows.add({
-      'id': _nextId(rows),
+      'id': id,
       ...act.toInsertJson(),
       'is_validated': false,
       'validated_by': null,
@@ -146,6 +148,7 @@ class ActivityService {
       message:
           'Richiesta da validare: ${_userName(act.userId)} · ${_helicopterLabel(act.helicopterTypeId)} · ${_privilegeLabel(act.privilegeTypeId)} · ${_formatDate(act.activityDate)}.',
     );
+    return id;
   }
 
   Future<void> addMaintenanceActivityValidated(
@@ -350,11 +353,13 @@ class ActivityService {
     return _toMaintenance(items.first);
   }
 
-  Future<void> addFlightActivity(FlightActivity act) async {
+  /// Id della nuova riga (riepilogo dopo l'invio).
+  Future<int> addFlightActivity(FlightActivity act) async {
     final rows = _db.flightActs;
     final now = DateTime.now().toIso8601String();
+    final id = _nextId(rows);
     rows.add({
-      'id': _nextId(rows),
+      'id': id,
       ...act.toInsertJson(),
       'is_validated': false,
       'validated_by': null,
@@ -367,6 +372,7 @@ class ActivityService {
       message:
           'Richiesta volo da validare: ${_userName(act.userId)} · ${_helicopterLabel(act.helicopterTypeId)} · ${_formatDate(act.activityDate)}.',
     );
+    return id;
   }
 
   Future<void> addFlightActivityValidated(
@@ -465,11 +471,13 @@ class ActivityService {
     return items.map(_toFlight).toList();
   }
 
-  Future<void> addTobActivity(TobActivity act) async {
+  /// Id della nuova riga (riepilogo dopo l'invio).
+  Future<int> addTobActivity(TobActivity act) async {
     final rows = _db.tobActs;
     final now = DateTime.now().toIso8601String();
+    final id = _nextId(rows);
     rows.add({
-      'id': _nextId(rows),
+      'id': id,
       ...act.toInsertJson(),
       'is_validated': false,
       'validated_by': null,
@@ -482,6 +490,7 @@ class ActivityService {
       message:
           'Richiesta TOB da validare: ${_userName(act.userId)} · ${_helicopterLabel(act.helicopterTypeId)} · ${_tobCapabilityLabel(act.tobCapabilityId)} · ${_formatDate(act.activityDate)}.',
     );
+    return id;
   }
 
   Future<void> addTobActivityValidated(TobActivity act, String adminId) async {
@@ -604,11 +613,13 @@ class ActivityService {
     return _toTob(items.first);
   }
 
-  Future<void> addSeminarActivity(SeminarActivity act) async {
+  /// Id della nuova riga (riepilogo dopo l'invio).
+  Future<int> addSeminarActivity(SeminarActivity act) async {
     final rows = _db.seminars;
     final now = DateTime.now().toIso8601String();
+    final id = _nextId(rows);
     rows.add({
-      'id': _nextId(rows),
+      'id': id,
       ...act.toInsertJson(),
       'is_validated': false,
       'validated_by': null,
@@ -621,6 +632,7 @@ class ActivityService {
       message:
           'Seminario ${act.seminarType} da validare: ${_userName(act.userId)} · ${_formatDate(act.seminarDate)}.',
     );
+    return id;
   }
 
   Future<void> addSeminarActivityValidated(
@@ -731,11 +743,13 @@ class ActivityService {
     return items.map(_toSeminar).toList();
   }
 
-  Future<void> addUsefulActivity(UsefulActivity act) async {
+  /// Id della nuova riga (riepilogo dopo l'invio).
+  Future<int> addUsefulActivity(UsefulActivity act) async {
     final rows = _db.usefulActs;
     final now = DateTime.now().toIso8601String();
+    final id = _nextId(rows);
     rows.add({
-      'id': _nextId(rows),
+      'id': id,
       ...act.toInsertJson(),
       'is_validated': false,
       'validated_by': null,
@@ -748,6 +762,7 @@ class ActivityService {
       message:
           'Attività utile da validare: ${_userName(act.userId)} · ${act.activityKind} · ${_formatDate(act.activityDate)}.',
     );
+    return id;
   }
 
   Future<void> validateUsefulActivity(int id, String adminId) async {

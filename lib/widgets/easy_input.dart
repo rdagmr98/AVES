@@ -233,9 +233,10 @@ class DayPicker extends StatelessWidget {
   }
 }
 
-/// Ore di volo con due rotelle sempre visibili (ore 0-12, minuti a 5) e
-/// «Scrivi con la tastiera» (tastierino numerico). Scrive in [controller]
-/// il formato di `formatHours`, vuoto a zero.
+/// Ore di volo con due rotelle sempre visibili (ore 0-12, minuti a 5) oppure,
+/// con «Scrivi con la tastiera», due campi grandi a tastierino numerico nello
+/// stesso posto (niente dialog). Scrive in [controller] il formato di
+/// `formatHours`, vuoto a zero.
 class HoursWheel extends StatefulWidget {
   const HoursWheel({super.key, required this.controller});
 
@@ -247,19 +248,21 @@ class HoursWheel extends StatefulWidget {
 
 class _HoursWheelState extends State<HoursWheel> {
   late int _min = ((parseHours(widget.controller.text) ?? 0) * 60).round();
-  late final _h = FixedExtentScrollController(initialItem: _hIndex(_min));
-  late final _m = FixedExtentScrollController(initialItem: _mIndex(_min));
-  // Durante i salti dopo la tastiera le rotelle non riscrivono il valore:
-  // 1 h 37 scritto resta 1 h 37 anche se la rotella dei minuti mostra 35.
-  bool _jumping = false;
+  late FixedExtentScrollController _h = _wheelAt(_min ~/ 60, 12);
+  late FixedExtentScrollController _m = _wheelAt(((_min % 60) / 5).round(), 11);
+  final _hText = TextEditingController();
+  final _mText = TextEditingController();
+  bool _keys = false;
 
-  static int _hIndex(int min) => (min ~/ 60).clamp(0, 12);
-  static int _mIndex(int min) => ((min % 60) / 5).round().clamp(0, 11);
+  static FixedExtentScrollController _wheelAt(int i, int max) =>
+      FixedExtentScrollController(initialItem: i.clamp(0, max));
 
   @override
   void dispose() {
     _h.dispose();
     _m.dispose();
+    _hText.dispose();
+    _mText.dispose();
     super.dispose();
   }
 
@@ -268,80 +271,28 @@ class _HoursWheelState extends State<HoursWheel> {
     widget.controller.text = min == 0 ? '' : formatHours(min / 60);
   }
 
-  Future<void> _type() async {
-    final h = TextEditingController(text: '${_min ~/ 60}');
-    final m = TextEditingController(text: '${_min % 60}');
-    Widget field(TextEditingController c, String label, bool first) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: c,
-            autofocus: first,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(2),
-            ],
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
-            onTap: () => c.selection = TextSelection(
-              baseOffset: 0,
-              extentOffset: c.text.length,
-            ),
-          ),
-        ],
-      ),
-    );
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ore di volo'),
-        content: Row(
-          children: [
-            field(h, 'Ore', true),
-            const SizedBox(width: 14),
-            field(m, 'Minuti', false),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-    final total =
-        (int.tryParse(h.text) ?? 0) * 60 +
-        (int.tryParse(m.text) ?? 0).clamp(0, 59);
-    h.dispose();
-    m.dispose();
-    if (ok != true || !mounted) return;
-    _jumping = true;
-    _h.jumpToItem(_hIndex(total));
-    _m.jumpToItem(_mIndex(total));
-    _jumping = false;
-    _set(total);
-  }
+  // Le rotelle tornano sul valore scritto: controller nuovi con quella
+  // posizione (quelli vecchi sono staccati, le rotelle non erano a schermo).
+  // I minuti scritti restano esatti (37) anche se la rotella mostra 35.
+  void _toggle() => setState(() {
+    if (_keys) {
+      _h.dispose();
+      _m.dispose();
+      _h = _wheelAt(_min ~/ 60, 12);
+      _m = _wheelAt(((_min % 60) / 5).round(), 11);
+    } else {
+      _hText.text = _min == 0 ? '' : '${_min ~/ 60}';
+      _mText.text = _min == 0 ? '' : '${_min % 60}';
+    }
+    _keys = !_keys;
+  });
 
-  Widget _wheel(
-    FixedExtentScrollController c,
-    int count,
-    String Function(int) text,
-    String unit,
-    ValueChanged<int> onChanged,
-  ) => Expanded(
+  void _typed(String _) => _set(
+    (int.tryParse(_hText.text) ?? 0) * 60 +
+        (int.tryParse(_mText.text) ?? 0).clamp(0, 59),
+  );
+
+  Widget _column(String unit, Widget child) => Expanded(
     child: Column(
       children: [
         Text(
@@ -354,55 +305,80 @@ class _HoursWheelState extends State<HoursWheel> {
           ),
         ),
         const SizedBox(height: 4),
-        SizedBox(
-          height: 180,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                height: 60,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withAlpha(70),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.accentGlow, width: 2),
+        child,
+      ],
+    ),
+  );
+
+  Widget _wheel(
+    FixedExtentScrollController c,
+    int count,
+    String Function(int) text,
+    ValueChanged<int> onChanged,
+  ) => SizedBox(
+    height: 180,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          height: 60,
+          decoration: BoxDecoration(
+            color: AppColors.accent.withAlpha(70),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.accentGlow, width: 2),
+          ),
+        ),
+        ListWheelScrollView.useDelegate(
+          controller: c,
+          itemExtent: 60,
+          diameterRatio: 1.4,
+          overAndUnderCenterOpacity: 0.35,
+          physics: const FixedExtentScrollPhysics(),
+          onSelectedItemChanged: onChanged,
+          childDelegate: ListWheelChildBuilderDelegate(
+            childCount: count,
+            builder: (_, i) => Center(
+              child: Text(
+                text(i),
+                style: const TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
                 ),
               ),
-              ListWheelScrollView.useDelegate(
-                controller: c,
-                itemExtent: 60,
-                diameterRatio: 1.4,
-                overAndUnderCenterOpacity: 0.35,
-                physics: const FixedExtentScrollPhysics(),
-                onSelectedItemChanged: (i) {
-                  if (!_jumping) onChanged(i);
-                },
-                childDelegate: ListWheelChildBuilderDelegate(
-                  childCount: count,
-                  builder: (_, i) => Center(
-                    child: Text(
-                      text(i),
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],
     ),
   );
 
+  Widget _field(TextEditingController c, String hint, {bool first = false}) =>
+      SizedBox(
+        height: 90,
+        child: TextField(
+          controller: c,
+          autofocus: first,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(2),
+          ],
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
+          decoration: InputDecoration(hintText: hint),
+          onChanged: _typed,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        _min == 0 ? 'Gira le rotelle' : describeHours(_min / 60),
+        _min == 0
+            ? (_keys ? 'Scrivi ore e minuti' : 'Gira le rotelle')
+            : describeHours(_min / 60),
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 26,
@@ -412,15 +388,25 @@ class _HoursWheelState extends State<HoursWheel> {
       ),
       const SizedBox(height: 10),
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _wheel(_h, 13, (i) => '$i', 'ORE', (i) => _set(i * 60 + _min % 60)),
+          _column(
+            'ORE',
+            _keys
+                ? _field(_hText, '0', first: true)
+                : _wheel(_h, 13, (i) => '$i', (i) => _set(i * 60 + _min % 60)),
+          ),
           const SizedBox(width: 16),
-          _wheel(
-            _m,
-            12,
-            (i) => (i * 5).toString().padLeft(2, '0'),
+          _column(
             'MINUTI',
-            (i) => _set((_min ~/ 60) * 60 + i * 5),
+            _keys
+                ? _field(_mText, '00')
+                : _wheel(
+                    _m,
+                    12,
+                    (i) => (i * 5).toString().padLeft(2, '0'),
+                    (i) => _set((_min ~/ 60) * 60 + i * 5),
+                  ),
           ),
         ],
       ),
@@ -428,11 +414,11 @@ class _HoursWheelState extends State<HoursWheel> {
       SizedBox(
         height: 52,
         child: OutlinedButton.icon(
-          onPressed: _type,
-          icon: const Icon(Icons.dialpad_rounded),
-          label: const Text(
-            'Scrivi con la tastiera',
-            style: TextStyle(fontSize: 17),
+          onPressed: _toggle,
+          icon: Icon(_keys ? Icons.tune_rounded : Icons.dialpad_rounded),
+          label: Text(
+            _keys ? 'Usa le rotelle' : 'Scrivi con la tastiera',
+            style: const TextStyle(fontSize: 17),
           ),
         ),
       ),

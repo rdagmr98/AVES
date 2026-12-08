@@ -30,9 +30,8 @@ import 'screens/dashboard/user_dashboard.dart';
 import 'screens/profile/profile_screen.dart';
 import 'services/gh_db_service.dart';
 
-final authProvider = ChangeNotifierProvider<AuthProvider>(
-  (ref) => AuthProvider(),
-);
+export 'providers/auth_provider.dart' show authProvider;
+
 final currencyProviderProv = ChangeNotifierProvider<CurrencyProvider>(
   (ref) => CurrencyProvider(),
 );
@@ -84,7 +83,7 @@ class _AvesAppState extends ConsumerState<AvesApp> {
       GoRoute(
         path: '/activities/add',
         builder: (context, state) => AddActivityScreen(
-          initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+          initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? ''),
         ),
       ),
       GoRoute(
