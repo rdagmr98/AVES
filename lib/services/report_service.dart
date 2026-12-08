@@ -57,8 +57,8 @@ class ReportService {
 
       for (final assignment in assignments) {
         List<String> row(String requisito, CurrencyStatus? status) => [
-          user.cognome,
           user.nome,
+          user.cognome,
           user.numeroLicenza ?? '-',
           user.orgUnitName,
           qualifications,
@@ -108,8 +108,8 @@ class ReportService {
     await _downloadPdf(
       title: 'Report equipaggi AVES',
       headers: const [
-        'Cognome',
         'Nome',
+        'Cognome',
         'N. Licenza',
         'U.O.',
         'Qualifiche',
@@ -131,8 +131,8 @@ class ReportService {
     await _downloadPdf(
       title: 'Report P-66 AVES',
       headers: const [
-        'Cognome',
         'Nome',
+        'Cognome',
         'Tipo Licenza',
         'N. Licenza',
         'Mesi Attività 24m',
@@ -144,8 +144,8 @@ class ReportService {
       rows: rows
           .map(
             (row) => [
-              row.user.cognome,
               row.user.nome,
+              row.user.cognome,
               row.licenseTypes,
               row.licenseNumber,
               '${row.monthCount}',
@@ -216,7 +216,7 @@ class ReportService {
     final names = {
       for (final u in db.users)
         u['id']:
-            '${(u['cognome'] as String? ?? '').toUpperCase()} ${u['nome'] ?? ''}'
+            '${u['nome'] ?? ''} ${(u['cognome'] as String? ?? '').toUpperCase()}'
                 .trim(),
     };
     Future<pw.Font> font(String name) async =>
@@ -337,7 +337,7 @@ class ReportService {
           table(
             const [
               'N.',
-              'Cognome e nome',
+              'Nome e cognome',
               'Giornata n.',
               'Data',
               'Abilitazione',
@@ -369,7 +369,7 @@ class ReportService {
           ),
           pw.SizedBox(height: 4),
           table(
-            const ['N.', 'Cognome e nome', 'Licenza', 'Giornate utili'],
+            const ['N.', 'Nome e cognome', 'Licenza', 'Giornate utili'],
             [
               for (var i = 0; i < totals.length; i++)
                 [

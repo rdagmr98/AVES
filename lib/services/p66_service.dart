@@ -213,7 +213,7 @@ class P66Service {
       );
     }
 
-    rows.sort((a, b) => a.user.fullName.compareTo(b.user.fullName));
+    rows.sort((a, b) => a.user.sortKey.compareTo(b.user.sortKey));
     return rows;
   }
 }

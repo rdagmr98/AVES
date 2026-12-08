@@ -8,15 +8,10 @@ void main() {
     expect(stampKind(100), ('B1', StampShape.circle));
     expect(stampKind(499).$1, 'B1');
     expect(stampKind(500), ('B2', StampShape.square));
+    expect(stampKind(799).$1, 'B2');
+    expect(stampKind(800), ('B1 e B2', StampShape.pentagon));
     expect(stampKind(900), ('A', StampShape.octagon));
     expect(stampLabel(7), '007');
-  });
-
-  test('timbri della riga CSL', () {
-    expect(stampsFor([117, 517], 'B1.3'), [117]);
-    expect(stampsFor([117, 517], 'B2'), [517]);
-    expect(stampsFor([3], 'Ufficiale Tecnico'), [3]);
-    expect(stampsFor([117, 517], 'B1.3, B2'), [117, 517]);
   });
 
   test('numeri dell\'admin', () {

@@ -57,7 +57,7 @@ class _GroupSeminarScreenState extends ConsumerState<GroupSeminarScreen> {
     setState(() => _loading = true);
     final users = await _userService.getAllUsers();
     final approvedUsers = users.where((u) => u.isApprovedMaint).toList();
-    approvedUsers.sort((a, b) => a.fullName.compareTo(b.fullName));
+    approvedUsers.sort((a, b) => a.sortKey.compareTo(b.sortKey));
 
     final expiry = seminarExpiries(_db.seminars);
 

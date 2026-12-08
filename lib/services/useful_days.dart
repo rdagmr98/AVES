@@ -1,3 +1,4 @@
+import 'name_format.dart';
 import '../models/activity_models.dart';
 
 /// Riga del registro giornate lavorative utili (Allegato D-P3-02 del MdQ):
@@ -82,7 +83,7 @@ List<UsefulDayRow> usefulDayRows(
   }
   final list = rows.values.toList()
     ..sort((a, b) {
-      final c = a.name.compareTo(b.name);
+      final c = surnameFirst(a.name).compareTo(surnameFirst(b.name));
       if (c != 0) return c;
       final u = a.userId.compareTo(b.userId); // omonimi
       return u != 0 ? u : a.day.compareTo(b.day);

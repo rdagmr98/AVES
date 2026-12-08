@@ -4,34 +4,19 @@
 /// Stesse fasce di `assegna_timbri.py` (cartella `MdQ nuovo timbri\_timbri`).
 library;
 
-enum StampShape { hexagon, circle, square, octagon }
+enum StampShape { hexagon, circle, square, pentagon, octagon }
 
-/// Categoria e forma dalla fascia: 1-99 C, 100-499 B1, 500-899 B2, 900-999 A.
+/// Un timbro per persona, forma della categoria più alta: 1-99 C, 100-499 B1,
+/// 500-799 B2, 800-899 B1 e B2, 900-999 solo A (la A3 con B o C non conta).
 (String, StampShape) stampKind(int n) => switch (n) {
   < 100 => ('C', StampShape.hexagon),
   < 500 => ('B1', StampShape.circle),
-  < 900 => ('B2', StampShape.square),
+  < 800 => ('B2', StampShape.square),
+  < 900 => ('B1 e B2', StampShape.pentagon),
   _ => ('A', StampShape.octagon),
 };
 
 String stampLabel(int n) => n.toString().padLeft(3, '0');
-
-/// Timbri di una riga della CSL: quelli della sua categoria, tutti se la
-/// riga unisce più categorie.
-List<int> stampsFor(List<int> stamps, String category) {
-  final want = switch (category) {
-    _ when category.contains(',') => null,
-    'Ufficiale Tecnico' => 'C',
-    'B2' => 'B2',
-    _ when category.startsWith('B1') => 'B1',
-    _ when category.startsWith('A') => 'A',
-    _ => null,
-  };
-  return [
-    for (final n in stamps)
-      if (want == null || stampKind(n).$1 == want) n,
-  ];
-}
 
 /// Numeri scritti dall'admin («117 517», «117, 517»); null se non validi.
 List<int>? parseStamps(String text) {

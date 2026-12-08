@@ -486,11 +486,11 @@ class _AdminPrivilegesDashboardState
           if (priority != 0) {
             return priority;
           }
-          return a.user.fullName.compareTo(b.user.fullName);
+          return a.user.sortKey.compareTo(b.user.sortKey);
         });
         break;
       case _MaintenanceSortMode.alphabetical:
-        sorted.sort((a, b) => a.user.fullName.compareTo(b.user.fullName));
+        sorted.sort((a, b) => a.user.sortKey.compareTo(b.user.sortKey));
         break;
       case _MaintenanceSortMode.lastModified:
         sorted.sort((a, b) => (b.user.updatedAt).compareTo(a.user.updatedAt));

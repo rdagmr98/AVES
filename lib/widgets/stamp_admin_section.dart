@@ -11,6 +11,7 @@ const _shapeName = {
   StampShape.hexagon: 'Esagono',
   StampShape.circle: 'Cerchio',
   StampShape.square: 'Quadrato',
+  StampShape.pentagon: 'Pentagono',
   StampShape.octagon: 'Ottagono',
 };
 
@@ -24,7 +25,7 @@ String _nameOf(String userId) {
   final u = GhDbService().users.where((u) => u['id'] == userId).firstOrNull;
   if (u == null) return 'utente sconosciuto';
   String f(String k) => u[k] as String? ?? '';
-  return '${f('cognome').toUpperCase()} ${f('nome')}'.trim();
+  return '${f('nome')} ${f('cognome').toUpperCase()}'.trim();
 }
 
 /// Timbri personali di un tecnico nella scheda utente (admin CSL): consegna,
@@ -215,7 +216,7 @@ class StampAdminSection extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final c in ['C', 'B1', 'B2', 'A'])
+                  for (final c in ['C', 'B1', 'B2', 'B1 e B2', 'A'])
                     if (firstFree(reg.entries, c) case final f?)
                       ActionChip(
                         avatar: StampMark(f, size: 22),

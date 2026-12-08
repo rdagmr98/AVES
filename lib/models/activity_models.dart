@@ -253,7 +253,7 @@ class MaintenanceActivity {
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
       if (u == null) return '';
-      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+      return '${u['nome'] ?? ''} ${u['cognome'] ?? ''}'.trim();
     }(),
     userLicenza:
         (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']
@@ -354,7 +354,7 @@ class FlightActivity {
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
       if (u == null) return '';
-      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+      return '${u['nome'] ?? ''} ${u['cognome'] ?? ''}'.trim();
     }(),
     userLicenza:
         (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']
@@ -450,7 +450,7 @@ class TobActivity {
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
       if (u == null) return '';
-      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+      return '${u['nome'] ?? ''} ${u['cognome'] ?? ''}'.trim();
     }(),
     userLicenza:
         (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']
@@ -520,7 +520,7 @@ class SeminarActivity {
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
       if (u == null) return '';
-      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+      return '${u['nome'] ?? ''} ${u['cognome'] ?? ''}'.trim();
     }(),
     userLicenza:
         (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']
@@ -604,7 +604,7 @@ class UsefulActivity {
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
       if (u == null) return '';
-      return '${u['cognome'] ?? ''} ${u['nome'] ?? ''}'.trim();
+      return '${u['nome'] ?? ''} ${u['cognome'] ?? ''}'.trim();
     }(),
     userLicenza:
         (j['user_profiles'] as Map<String, dynamic>?)?['numero_licenza']

@@ -336,7 +336,7 @@ class _InsertActivityAdminScreenState
 
   void _sortUsers(List<UserProfile> users, Map<String, DateTime?> expiry) =>
       _sortByName
-      ? users.sort((a, b) => a.fullName.compareTo(b.fullName))
+      ? users.sort((a, b) => a.sortKey.compareTo(b.sortKey))
       : sortByExpiry(users, expiry);
 
   Widget _sortToggle() => SegmentedButton<bool>(
@@ -441,7 +441,7 @@ class _InsertActivityAdminScreenState
       }
     }
     final members = [for (final id in codesByUser.keys) usersById[id]!]
-      ..sort((a, b) => a.fullName.compareTo(b.fullName));
+      ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
     final rows = _teamRows(team);
 
     return _TwoPane(

@@ -33,7 +33,7 @@ class CslRow {
   /// Prima scadenza della currency manutentiva fra i privilegi GO della riga.
   final DateTime expiry;
 
-  /// Timbri personali della categoria della riga (`stampsFor`).
+  /// Timbro personale (uno per persona, `timbro.dart`), uguale su ogni riga.
   final List<int> stamps;
 }
 
@@ -157,7 +157,7 @@ List<CslSection> buildCslSections({
             name: user.fullName,
             category: category,
             licenseNumber: user.numeroLicenza ?? '',
-            stamps: stampsFor(user.timbri, category),
+            stamps: user.timbri,
             helicopter:
                 _mds[helis[heli]?['code']] ??
                 helis[heli]?['name'] as String? ??
@@ -673,7 +673,7 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
       return [
         for (var i = 0; i < n; i++)
           '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
-              '${5 - q * math.sin(start + i * 2 * math.pi / n)}',
+              '${5 - q * math.sin(start + i * 2 * math.pi / n) + (n == 5 ? r * (1 - math.cos(math.pi / 5)) / 2 : 0)}',
       ].join(' ');
     }
 
@@ -682,6 +682,7 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
       StampShape.square =>
         '<rect x="${w / 2}" y="${w / 2}" width="${2 * r}" height="${2 * r}"',
       StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
+      StampShape.pentagon => '<polygon points="${poly(5, math.pi / 2)}"',
       StampShape.octagon => '<polygon points="${poly(8, math.pi / 8)}"',
     };
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
@@ -730,11 +731,13 @@ pw.Widget _headerCell(String text, {pw.Alignment align = pw.Alignment.center}) {
   );
 }
 
-/// «COGNOME Nome»: le parole tutte maiuscole iniziali (il cognome) in
-/// grassetto, il nome in tondo.
+/// «Nome COGNOME»: il nome in tondo, le parole tutte maiuscole finali (il
+/// cognome) in grassetto.
 pw.Widget _nameCell(String name) {
   final words = name.split(' ');
-  final n = words.takeWhile((w) => w == w.toUpperCase()).length;
+  final n =
+      words.length -
+      words.reversed.takeWhile((w) => w == w.toUpperCase()).length;
   return pw.Container(
     padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
     child: pw.RichText(
@@ -743,12 +746,11 @@ pw.Widget _nameCell(String name) {
       text: pw.TextSpan(
         style: const pw.TextStyle(fontSize: 10.5, color: _ink),
         children: [
+          if (n > 0) pw.TextSpan(text: '${words.take(n).join(' ')} '),
           pw.TextSpan(
-            text: words.take(n).join(' '),
+            text: words.skip(n).join(' '),
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           ),
-          if (n < words.length)
-            pw.TextSpan(text: ' ${words.skip(n).join(' ')}'),
         ],
       ),
     ),

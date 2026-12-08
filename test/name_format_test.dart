@@ -24,4 +24,9 @@ void main() {
     final admin = {'role': 'admin_crew', 'nome': 'mARIO', 'cognome': 'rossi'};
     expect(identical(normalizeUserNames(admin), admin), isTrue);
   });
+
+  test('ordinamento per cognome', () {
+    expect(surnameFirst('Maria Grazia DE LUCA'), 'DE LUCA Maria Grazia');
+    expect(surnameFirst('Mario ROSSI'), 'ROSSI Mario');
+  });
 }

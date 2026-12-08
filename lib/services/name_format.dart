@@ -20,3 +20,11 @@ Map<String, dynamic> normalizeUserNames(Map<String, dynamic> user) {
   if (n == nome && c == cognome) return user;
   return {...user, 'nome': n, 'cognome': c};
 }
+
+/// Chiave d'ordinamento per cognome di un «Nome COGNOME»: le parole tutte
+/// maiuscole finali vanno davanti.
+String surnameFirst(String full) {
+  final w = full.trim().split(RegExp(r'\s+'));
+  final n = w.length - w.reversed.takeWhile((x) => x == x.toUpperCase()).length;
+  return [...w.skip(n), ...w.take(n)].join(' ');
+}

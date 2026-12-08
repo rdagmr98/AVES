@@ -211,11 +211,11 @@ class _AdminCrewDashboardState extends ConsumerState<AdminCrewDashboard> {
           if (aPriority != bPriority) {
             return aPriority.compareTo(bPriority);
           }
-          return a.user.fullName.compareTo(b.user.fullName);
+          return a.user.sortKey.compareTo(b.user.sortKey);
         });
         break;
       case _CrewSortMode.alphabetical:
-        sorted.sort((a, b) => a.user.fullName.compareTo(b.user.fullName));
+        sorted.sort((a, b) => a.user.sortKey.compareTo(b.user.sortKey));
         break;
       case _CrewSortMode.lastModified:
         sorted.sort((a, b) => (b.user.updatedAt).compareTo(a.user.updatedAt));

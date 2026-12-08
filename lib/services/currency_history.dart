@@ -112,7 +112,7 @@ void sortByExpiry(List<UserProfile> users, Map<String, DateTime?> expiry) =>
       final c = ea == null
           ? (eb == null ? 0 : -1)
           : (eb == null ? 1 : ea.compareTo(eb));
-      return c != 0 ? c : a.fullName.compareTo(b.fullName);
+      return c != 0 ? c : a.sortKey.compareTo(b.sortKey);
     });
 
 const ojtTypes = ['OJT iniziale', 'OJT di ripristino', 'OJT nuovo privilegio'];

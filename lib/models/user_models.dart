@@ -71,7 +71,9 @@ class UserProfile {
     this.mustChangePassword = false,
   });
 
-  String get fullName => '$cognome $nome'.trim();
+  /// «Nome COGNOME» ovunque si mostra (richiesta 08/12); si ordina per cognome.
+  String get fullName => '$nome $cognome'.trim();
+  String get sortKey => '$cognome $nome';
   bool get hasInstitutionalEmail =>
       email != null &&
       email!.trim().toLowerCase().endsWith('@esercito.difesa.it');
