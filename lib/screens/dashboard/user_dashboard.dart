@@ -19,6 +19,8 @@ import '../../widgets/account_menu_button.dart';
 import '../../widgets/aves_logo_widget.dart';
 import '../../widgets/form_parts.dart';
 import '../../widgets/maml_viewer.dart';
+import '../../services/timbro.dart';
+import '../../widgets/stamp_widget.dart';
 import '../../services/hours_format.dart';
 import '../../widgets/notification_panel_widget.dart';
 import '../../widgets/radial_add_button.dart';
@@ -276,8 +278,9 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
       final base = crewStatus('tob_base');
       final lostCaps = [
         for (final cap in auth.tobCapabilities)
-          if (!ok(crewStatus(
-              'tob_${cap.helicopterTypeId}_${cap.tobCapabilityId}')))
+          if (!ok(
+            crewStatus('tob_${cap.helicopterTypeId}_${cap.tobCapabilityId}'),
+          ))
             cap.capabilityName,
       ];
       final tobOk = ok(base);
@@ -289,7 +292,8 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
       flightCard = _CurrencyCard(
         title: ok(semester) && !tobOk ? 'Volo T' : 'TOB',
         status: shown,
-        subtitle: fitSub ??
+        subtitle:
+            fitSub ??
             (ok(semester) && tobOk
                 ? 'Fascia ${tobFascia ?? '-'}'
                 : _flightSubtitle(auth.currency['flight_t'])),
@@ -301,7 +305,9 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
             : lostCaps.isNotEmpty
             ? '${lostCaps.join(', ')} scadut${lostCaps.length > 1 ? 'e' : 'a'}'
             : null,
-        alertColor: tobOk ? AppColors.currencyWarning : AppColors.currencyExpired,
+        alertColor: tobOk
+            ? AppColors.currencyWarning
+            : AppColors.currencyExpired,
         onTap: () => context.go('/activities/my?type=tob'),
       );
     } else if (auth.hasTCrew) {
@@ -322,7 +328,8 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
       flightCard = _CurrencyCard(
         title: 'Mitragliere di Bordo',
         status: shown,
-        subtitle: fitSub ??
+        subtitle:
+            fitSub ??
             (!ok(range) && ok(semester)
                 ? 'Poligono scaduto'
                 : _flightSubtitle(auth.currency['flight_t'])),
@@ -529,6 +536,13 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
               ),
             ),
           ),
+          // Timbro personale (MdQ P4-04) a sinistra, come la MAML a destra.
+          if (stampCode([
+                for (final l in auth.licenses)
+                  if (l.active) l.licenseCode,
+              ], user.numeroLicenza)
+              case final stamp?)
+            Positioned(left: 16, bottom: 16, child: StampButton(code: stamp)),
           // ponytail: secondo FAB nel body, lo Scaffold ne ha uno solo (il "+").
           Positioned(
             right: 16,

@@ -4,6 +4,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../models/reference_models.dart';
 import '../models/user_models.dart';
 import 'currency_rules.dart';
+import 'timbro.dart';
 
 /// Riga della Certifying Staff List: una persona su un elicottero in una
 /// categoria, con i privilegi in corso di validità (GO).
@@ -16,6 +17,7 @@ class CslRow {
     required this.helicopter,
     required this.goPrivilegeIds,
     required this.expiry,
+    this.stamp = '',
   });
 
   /// Numero progressivo della persona nella sezione (ripetuto sulle sue righe).
@@ -28,6 +30,9 @@ class CslRow {
 
   /// Prima scadenza della currency manutentiva fra i privilegi GO della riga.
   final DateTime expiry;
+
+  /// Codice del timbro personale (`stampCode`), uguale su tutte le righe della persona.
+  final String stamp;
 }
 
 typedef CslSection = (String title, List<CslRow> rows);
@@ -118,6 +123,11 @@ List<CslSection> buildCslSections({
     final heliIds = {
       for (final p in privs) p['helicopter_type_id'] as int,
     }.toList()..sort();
+    final stamp =
+        stampCode([
+          for (final l in lics) code(l['license_type_id'] as int?),
+        ], user.numeroLicenza) ??
+        '';
     final rows = <CslRow>[];
     for (final heli in heliIds) {
       final ps = privs.where((p) => p['helicopter_type_id'] == heli);
@@ -149,6 +159,7 @@ List<CslSection> buildCslSections({
                 ? catLabel(cat)
                 : {for (final c in heliLicCats) catLabel(c)}.join(', '),
             licenseNumber: user.numeroLicenza ?? '',
+            stamp: stamp,
             helicopter:
                 _mds[helis[heli]?['code']] ??
                 helis[heli]?['name'] as String? ??
@@ -184,6 +195,7 @@ List<CslSection> buildCslSections({
                 name: r.name,
                 category: r.category,
                 licenseNumber: r.licenseNumber,
+                stamp: r.stamp,
                 helicopter: r.helicopter,
                 goPrivilegeIds: r.goPrivilegeIds,
                 expiry: r.expiry,
@@ -246,6 +258,9 @@ pw.Document buildCslPdf({
   required pw.Font bold,
   pw.ImageProvider? logo,
   String filterInfo = '',
+  // ponytail: solo per la versione timbri del MdQ (tool/csl.dart --timbri);
+  // diventa fisso quando la modifica dei timbri entra in vigore.
+  bool timbri = false,
 }) {
   final theme = pw.ThemeData.withFont(base: regular, bold: bold);
   final pdf = pw.Document(title: 'Certifying Staff List', theme: theme);
@@ -256,7 +271,7 @@ pw.Document buildCslPdf({
       for (final (i, person) in _byPerson(rows).indexed)
         _keep([
           if (i == 0) _sectionBand(title),
-          _table(privilegeTypes, person, medium),
+          _table(privilegeTypes, person, medium, timbri: timbri),
         ]),
   ];
   pdf.addPage(
@@ -279,11 +294,12 @@ pw.Document buildCslPdf({
                 'variazione passa da un modulo C-P4-01. Le categorie sono '
                 'quelle della Licenza di Manutentore Aeronautico Militare '
                 '(AER(EP).P-66). La scadenza è la prima scadenza della '
-                'currency manutentiva.',
+                'currency manutentiva.'
+                '${timbri ? ' Il timbro è quello personale della procedura P4-04.' : ''}',
                 style: const pw.TextStyle(fontSize: 10, color: _ink),
               ),
             ),
-          _table(privilegeTypes, const [], medium, head: true),
+          _table(privilegeTypes, const [], medium, head: true, timbri: timbri),
         ],
       ),
       footer: (_) => _pageFooter(filterInfo, privilegeTypes),
@@ -582,9 +598,11 @@ pw.Widget _table(
   List<CslRow> rows,
   pw.Font medium, {
   bool head = false,
+  bool timbri = false,
 }) {
   const side = pw.BorderSide(color: _line, width: 0.5);
   final n = privilegeTypes.length;
+  final t = timbri ? 1 : 0;
   return pw.Table(
     border: pw.TableBorder(
       left: side,
@@ -597,12 +615,13 @@ pw.Widget _table(
     defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
     columnWidths: {
       0: const pw.FixedColumnWidth(24),
-      1: const pw.FixedColumnWidth(202),
+      1: pw.FixedColumnWidth(timbri ? 160 : 202),
       2: const pw.FixedColumnWidth(88),
       3: const pw.FixedColumnWidth(56),
-      4: const pw.FixedColumnWidth(50),
-      for (var i = 0; i < n; i++) i + 5: const pw.FlexColumnWidth(),
-      n + 5: const pw.FixedColumnWidth(68),
+      if (timbri) 4: const pw.FixedColumnWidth(48),
+      t + 4: const pw.FixedColumnWidth(50),
+      for (var i = 0; i < n; i++) i + t + 5: const pw.FlexColumnWidth(),
+      n + t + 5: const pw.FixedColumnWidth(68),
     },
     children: [
       if (head)
@@ -616,6 +635,7 @@ pw.Widget _table(
             _headerCell('Nominativo', align: pw.Alignment.centerLeft),
             _headerCell('Categoria'),
             _headerCell('Licenza'),
+            if (timbri) _headerCell('Timbro'),
             _headerCell('Tipo'),
             for (final pt in privilegeTypes) _headerCell(pt.code),
             _headerCell('Scadenza'),
@@ -631,6 +651,7 @@ pw.Widget _table(
             _nameCell(rows[r].name),
             _dataCell(rows[r].category, font: medium),
             _dataCell(rows[r].licenseNumber, color: _muted),
+            if (timbri) _dataCell(rows[r].stamp, font: medium),
             _dataCell(rows[r].helicopter, font: medium),
             for (final pt in privilegeTypes)
               rows[r].goPrivilegeIds.contains(pt.id)

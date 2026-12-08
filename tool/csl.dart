@@ -1,6 +1,7 @@
 // Certifying Staff List dai dati locali, stesso layout del PDF dell'app.
 // Dalla cartella AVES:
-//   dart run --packages=.dart_tool/package_config.json tool/csl.dart <aves-data/db> <out.pdf>
+//   dart run --packages=.dart_tool/package_config.json tool/csl.dart <aves-data/db> <out.pdf> [--timbri]
+// --timbri: colonna del timbro personale, per la versione timbri del MdQ.
 // Niente dati nel repo: si leggono dalla cartella db passata come argomento.
 import 'dart:convert';
 import 'dart:io';
@@ -10,7 +11,9 @@ import 'package:aves_currency/services/crypto_service.dart';
 import 'package:aves_currency/services/csl_pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-Future<void> main(List<String> args) async {
+Future<void> main(List<String> argv) async {
+  final args = [...argv];
+  final timbri = args.remove('--timbri');
   if (args.length != 2) {
     stderr.writeln('uso: dart run tool/csl.dart <aves-data/db> <out.pdf>');
     exit(64);
@@ -59,6 +62,7 @@ Future<void> main(List<String> args) async {
     regular: font('Regular'),
     medium: font('Medium'),
     bold: font('Bold'),
+    timbri: timbri,
     logo: pw.MemoryImage(
       File('assets/images/aves_logo_pdf.png').readAsBytesSync(),
     ),
