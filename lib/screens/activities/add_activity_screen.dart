@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/activity_edit_dialog.dart';
-import '../../widgets/app_dropdown.dart';
 import '../../app.dart';
 import '../../constants/app_constants.dart';
 import '../../models/activity_models.dart';
@@ -14,7 +12,7 @@ import '../../services/activity_service.dart';
 import '../../services/currency_history.dart';
 import '../../services/gh_db_service.dart';
 import '../../services/hours_format.dart';
-import '../../widgets/hours_field.dart';
+import '../../widgets/easy_input.dart';
 import '../../widgets/form_parts.dart';
 
 /// Tipi di attività, nello stesso ordine di `initialTab`.
@@ -116,10 +114,6 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
 
   bool _saving = false;
 
-  // Inserimento guidato su mobile: passo corrente tra quelli visibili.
-  int _step = 0;
-  bool _wizard = false;
-
   @override
   void dispose() {
     _maintenanceDescCtrl.dispose();
@@ -133,21 +127,6 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     _flightHoursCtrl.dispose();
     _tobHoursCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDate(
-    ValueSetter<DateTime> onSelected,
-    DateTime initial,
-  ) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null) {
-      setState(() => onSelected(picked));
-    }
   }
 
   Future<void> _submitMaintenance(UserProfile user) async {
@@ -245,9 +224,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Future<void> _submitFlight(UserProfile user) async {
     final hours = parseHours(_flightHoursCtrl.text);
     if (_flightHelicopterId == null || hours == null || hours <= 0) {
-      _showMessage(
-        'Inserisci elicottero e ore di volo valide (h:mm o minuti).',
-      );
+      _showMessage("Scegli l'elicottero e le ore di volo.");
       return;
     }
     final sent = await _service.getUserFlightActivities(user.id);
@@ -292,9 +269,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Future<void> _submitTob(UserProfile user) async {
     final hours = parseHours(_tobHoursCtrl.text);
     if (_tobHelicopterId == null || hours == null || hours <= 0) {
-      _showMessage(
-        'Inserisci elicottero e ore di volo valide (h:mm o minuti).',
-      );
+      _showMessage("Scegli l'elicottero e le ore di volo.");
       return;
     }
     final description = _tobDescCtrl.text.trim().isEmpty
@@ -548,451 +523,333 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _usefulHelicopterId = null;
     }
 
-    // Scelta a tocco: su mobile (passi) porta al passo successivo.
-    void pick(VoidCallback change) => setState(() {
-      change();
-      if (_wizard) _step++;
-    });
     final aircraft = [
       for (final a in GhDbService().aircraft)
         if (a['helicopter_type_id'] == _maintenanceHelicopterId) a,
     ];
-    final steps = switch (type) {
-      0 => <_Step>[
-        _Step(
-          'Elicottero',
-          skip: maintenanceHelicopters.length == 1,
-          ready: _maintenanceHelicopterId != null,
-          [
-            LabeledField(
-              label: 'Elicottero',
-              child: _HelicopterChips(
-                options: maintenanceHelicopters,
-                selected: _maintenanceHelicopterId,
-                onSelected: (id) => pick(() => _maintenanceHelicopterId = id),
-              ),
-            ),
-          ],
-        ),
+    // Carrozzelle da Situazione Flotta (aves-data aircraft.json, admin in
+    // Impostazioni): la matricola viene da sola; fuori elenco si scrive a mano.
+    final carr = _maintenanceNumCarrCtrl.text.trim();
+    final listed = aircraft
+        .where((a) => '${a['carrozzella']}' == carr)
+        .firstOrNull;
+
+    Widget choices(
+      List<_HelicopterOption> options,
+      int? selected,
+      ValueSetter<int> set,
+    ) => BigChoices(
+      children: [
+        for (final o in options)
+          BigChoice(
+            label: o.name,
+            selected: o.id == selected,
+            onTap: () => setState(() => set(o.id)),
+          ),
+      ],
+    );
+    Widget note(TextEditingController c, {String? hint}) => TextField(
+      controller: c,
+      minLines: 2,
+      maxLines: 4,
+      style: const TextStyle(fontSize: 18),
+      decoration: InputDecoration(hintText: hint ?? 'Scrivi qui'),
+    );
+    Widget day(DateTime? date, ValueSetter<DateTime> set) =>
+        DayPicker(date: date, onChanged: (d) => setState(() => set(d)));
+    const muted = TextStyle(fontSize: 16, color: AppColors.textSecondary);
+
+    final sections = switch (type) {
+      0 => <_Section>[
+        _Section('Elicottero', [
+          choices(
+            maintenanceHelicopters,
+            _maintenanceHelicopterId,
+            (id) => _maintenanceHelicopterId = id,
+          ),
+        ]),
         if (_maintenanceNeedsLicense)
-          _Step('Categoria', ready: _maintenanceLicenseId != null, [
-            LabeledField(
-              label: 'Categoria',
-              child: _HelicopterChips(
-                options: maintenanceCats,
-                selected: _maintenanceLicenseId,
-                onSelected: (id) => pick(() => _maintenanceLicenseId = id),
-              ),
+          _Section('Categoria', [
+            choices(
+              maintenanceCats,
+              _maintenanceLicenseId,
+              (id) => _maintenanceLicenseId = id,
             ),
           ]),
-        _Step(
-          'Privilegi',
-          skip: filteredPrivileges.length == 1,
-          ready: _maintenancePrivilegeIds.isNotEmpty,
-          [
-            LabeledField(
-              label: 'Privilegi esercitati',
-              child: filteredPrivileges.isEmpty
-                  ? Text(
-                      _maintenanceHelicopterId == null
-                          ? 'Scegli prima l\'elicottero.'
-                          : _maintenanceNeedsLicense &&
-                                _maintenanceLicenseId == null
-                          ? 'Scegli prima la categoria.'
-                          : 'Nessun privilegio assegnato su questo elicottero.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    )
-                  : MultiCheckList<int>(
-                      options: filteredPrivileges,
-                      selected: _maintenancePrivilegeIds,
-                      onChanged: (ids) =>
-                          setState(() => _maintenancePrivilegeIds = ids),
-                    ),
+        _Section('Privilegi esercitati', [
+          if (filteredPrivileges.isEmpty)
+            Text(
+              _maintenanceHelicopterId == null
+                  ? 'Scegli prima l\'elicottero.'
+                  : _maintenanceNeedsLicense && _maintenanceLicenseId == null
+                  ? 'Scegli prima la categoria.'
+                  : 'Nessun privilegio assegnato su questo elicottero.',
+              style: muted,
+            )
+          else ...[
+            if (filteredPrivileges.length > 1)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('Puoi toccarne più di uno.', style: muted),
+              ),
+            BigChoices(
+              children: [
+                for (final e in filteredPrivileges.entries)
+                  BigChoice(
+                    label: e.value,
+                    selected: _maintenancePrivilegeIds.contains(e.key),
+                    onTap: () => setState(() {
+                      _maintenancePrivilegeIds = {..._maintenancePrivilegeIds};
+                      if (!_maintenancePrivilegeIds.remove(e.key)) {
+                        _maintenancePrivilegeIds.add(e.key);
+                      }
+                    }),
+                  ),
+              ],
             ),
           ],
-        ),
-        _Step('Quando', [
-          LabeledField(
-            label: 'Modalità',
-            child: SegmentedButton<bool>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                selectedBackgroundColor: AppColors.accent,
-                selectedForegroundColor: Colors.white,
-              ),
-              segments: const [
-                ButtonSegment(value: false, label: Text('Attività singola')),
-                ButtonSegment(value: true, label: Text('Ordine di lavoro')),
-              ],
-              selected: {_maintenanceIsWorkOrder},
-              onSelectionChanged: (selection) => setState(() {
-                _maintenanceIsWorkOrder = selection.first;
-                if (!_maintenanceIsWorkOrder) {
+        ]),
+        _Section('Quando', [
+          BigChoices(
+            children: [
+              BigChoice(
+                label: 'Un giorno',
+                selected: !_maintenanceIsWorkOrder,
+                onTap: () => setState(() {
+                  _maintenanceIsWorkOrder = false;
                   _maintenanceDateFrom = null;
                   _maintenanceDateTo = null;
                   _maintenanceOrdLavCtrl.clear();
-                }
-              }),
-            ),
-          ),
-          if (!_maintenanceIsWorkOrder)
-            LabeledField(
-              label: 'Data attività',
-              child: _DateTile(
-                date: _maintenanceDate,
-                onTap: () => _pickDate(
-                  (value) => _maintenanceDate = value,
-                  _maintenanceDate,
-                ),
+                }),
               ),
-            )
+              BigChoice(
+                label: 'Ordine di lavoro',
+                sub: 'più giorni',
+                selected: _maintenanceIsWorkOrder,
+                onTap: () => setState(() => _maintenanceIsWorkOrder = true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (!_maintenanceIsWorkOrder)
+            day(_maintenanceDate, (d) => _maintenanceDate = d)
           else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: LabeledField(
-                    label: 'Dal (inizio OL)',
-                    child: _DateTile(
-                      date: _maintenanceDateFrom,
-                      compact: true,
-                      onTap: () => _pickDate(
-                        (value) => _maintenanceDateFrom = value,
-                        _maintenanceDateFrom ?? DateTime.now(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: LabeledField(
-                    label: 'Al (fine OL)',
-                    child: _DateTile(
-                      date: _maintenanceDateTo,
-                      compact: true,
-                      onTap: () => _pickDate(
-                        (value) => _maintenanceDateTo = value,
-                        _maintenanceDateTo ??
-                            _maintenanceDateFrom ??
-                            DateTime.now(),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            LabeledField(
+              label: 'Primo giorno',
+              child: day(_maintenanceDateFrom, (d) => _maintenanceDateFrom = d),
+            ),
+            LabeledField(
+              label: 'Ultimo giorno',
+              child: day(_maintenanceDateTo, (d) => _maintenanceDateTo = d),
             ),
             LabeledField(
               label: 'Numero ordine di lavoro',
               child: TextField(
                 controller: _maintenanceOrdLavCtrl,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.tag_rounded),
-                ),
+                style: const TextStyle(fontSize: 20),
               ),
             ),
           ],
         ]),
-        // Carrozzelle da Situazione Flotta (aves-data aircraft.json, admin in
-        // Impostazioni); fuori elenco si scrive a mano e si vede in validazione.
-        _Step('Carrozzella', [
-          LabeledField(
-            label: 'Carrozzella',
-            optional: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        _Section('Carrozzella', optional: true, [
+          if (aircraft.isNotEmpty) ...[
+            BigChoices(
+              columns: 4,
               children: [
-                if (aircraft.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final a in aircraft)
-                        ChoiceChip(
-                          label: Text('${a['carrozzella']}'),
-                          showCheckmark: false,
-                          selected:
-                              _maintenanceNumCarrCtrl.text == a['carrozzella'],
-                          onSelected: (_) => setState(() {
-                            _maintenanceNumCarrCtrl.text =
-                                '${a['carrozzella']}';
-                            _maintenanceMatricolaCtrl.text =
-                                a['matricola'] as String? ?? '';
-                          }),
-                        ),
-                    ],
+                for (final a in aircraft)
+                  BigChoice(
+                    label: '${a['carrozzella']}',
+                    check: false,
+                    selected: a == listed,
+                    onTap: () => setState(() {
+                      final off = a == listed;
+                      _maintenanceNumCarrCtrl.text = off
+                          ? ''
+                          : '${a['carrozzella']}';
+                      _maintenanceMatricolaCtrl.text = off
+                          ? ''
+                          : a['matricola'] as String? ?? '';
+                    }),
                   ),
-                  const SizedBox(height: 10),
-                ],
-                TextField(
-                  controller: _maintenanceNumCarrCtrl,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: aircraft.isEmpty
-                        ? 'Numero di carrozzella'
-                        : 'Altra, non in elenco',
-                  ),
-                ),
               ],
             ),
-          ),
-          LabeledField(
-            label: 'Matricola militare',
-            optional: true,
-            child: TextField(
-              controller: _maintenanceMatricolaCtrl,
-              decoration: const InputDecoration(hintText: 'es. MM80588'),
-            ),
-          ),
-        ]),
-        _Step('Descrizione', [
-          LabeledField(
-            label: 'Descrizione',
-            optional: true,
-            child: TextField(
-              controller: _maintenanceDescCtrl,
-              minLines: 2,
-              maxLines: 4,
-            ),
-          ),
-        ]),
-      ],
-      1 => <_Step>[
-        _Step(
-          'Elicottero',
-          skip: flightHelicopters.length == 1,
-          ready: _flightHelicopterId != null,
-          [
-            LabeledField(
-              label: 'Elicottero',
-              child: _HelicopterChips(
-                options: flightHelicopters,
-                selected: _flightHelicopterId,
-                onSelected: (id) => pick(() => _flightHelicopterId = id),
-              ),
-            ),
+            const SizedBox(height: 10),
           ],
-        ),
-        _Step('Data e ore', [
-          LabeledField(
-            label: 'Data volo',
-            child: _DateTile(
-              date: _flightDate,
-              onTap: () =>
-                  _pickDate((value) => _flightDate = value, _flightDate),
+          TextField(
+            controller: _maintenanceNumCarrCtrl,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(fontSize: 20),
+            onChanged: (v) => setState(() {
+              final m = aircraft
+                  .where((a) => '${a['carrozzella']}' == v.trim())
+                  .firstOrNull;
+              // matricola dell'elenco solo per una carrozzella dell'elenco
+              if (m != null) {
+                _maintenanceMatricolaCtrl.text =
+                    m['matricola'] as String? ?? '';
+              } else if (aircraft.any(
+                (a) => a['matricola'] == _maintenanceMatricolaCtrl.text,
+              )) {
+                _maintenanceMatricolaCtrl.clear();
+              }
+            }),
+            decoration: InputDecoration(
+              hintText: aircraft.isEmpty
+                  ? 'Numero di carrozzella'
+                  : 'Non è in elenco? Scrivi il numero',
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: HoursField(
-              controller: _flightHoursCtrl,
-              label: 'Ore di volo',
-            ),
-          ),
-        ]),
-        _Step('Dettagli', [
-          if (isMdbFlightHelicopter)
+          if (listed != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.gps_fixed_rounded),
-                title: const Text('Attività a fuoco (Poligono)'),
-                value: _flightIsPoligono,
-                onChanged: (value) => setState(() => _flightIsPoligono = value),
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Matricola ${listed['matricola'] ?? '-'}',
+                textAlign: TextAlign.center,
+                style: muted,
               ),
-            ),
-          LabeledField(
-            label: 'Descrizione',
-            optional: true,
-            child: TextField(
-              controller: _flightDescCtrl,
-              minLines: 2,
-              maxLines: 4,
-            ),
-          ),
-        ]),
-      ],
-      2 => <_Step>[
-        _Step(
-          'Elicottero',
-          skip: tobHelicopters.length == 1,
-          ready: _tobHelicopterId != null,
-          [
-            LabeledField(
-              label: 'Elicottero',
-              child: _HelicopterChips(
-                options: tobHelicopters,
-                selected: _tobHelicopterId,
-                onSelected: (id) => pick(() => _tobHelicopterId = id),
-              ),
-            ),
-          ],
-        ),
-        _Step('Data e ore', [
-          LabeledField(
-            label: 'Data volo',
-            child: _DateTile(
-              date: _tobDate,
-              onTap: () => _pickDate((value) => _tobDate = value, _tobDate),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: HoursField(controller: _tobHoursCtrl, label: 'Ore di volo'),
-          ),
-        ]),
-        _Step('Dettagli', [
-          LabeledField(
-            label: 'Capacità aggiuntiva',
-            optional: true,
-            child: AppDropdown<int?>(
-              key: ValueKey('tobcap$_tobHelicopterId'),
-              initialValue: _tobCapabilityId,
-              menuMaxHeight: 300,
-              items: [
-                const DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('Nessuna (solo volo)'),
+            )
+          else if (carr.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: LabeledField(
+                label: 'Matricola militare',
+                optional: true,
+                child: TextField(
+                  controller: _maintenanceMatricolaCtrl,
+                  style: const TextStyle(fontSize: 20),
+                  decoration: const InputDecoration(hintText: 'es. MM80588'),
                 ),
-                for (final item in filteredCapabilities)
-                  DropdownMenuItem<int?>(
-                    value: item.tobCapabilityId,
-                    child: Text(item.capabilityName),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _tobCapabilityId = value),
-            ),
-          ),
-          LabeledField(
-            label: 'Descrizione',
-            optional: true,
-            child: TextField(
-              controller: _tobDescCtrl,
-              minLines: 2,
-              maxLines: 4,
-            ),
-          ),
-        ]),
-      ],
-      3 => <_Step>[
-        _Step('Seminario', [
-          LabeledField(
-            label: 'Data seminario',
-            child: _DateTile(
-              date: _seminarDate,
-              onTap: () =>
-                  _pickDate((value) => _seminarDate = value, _seminarDate),
-            ),
-          ),
-          LabeledField(
-            label: 'Note',
-            optional: true,
-            child: TextField(
-              controller: _seminarDescCtrl,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: 'es. Sede: CAAE Viterbo - Nr. ordine giornale ...',
               ),
             ),
-          ),
+        ]),
+        _Section('Che lavoro hai fatto', optional: true, [
+          note(_maintenanceDescCtrl),
         ]),
       ],
-      4 => <_Step>[
-        _Step('Tipo', ready: _usefulKind != null, [
-          LabeledField(
-            label: 'Tipo',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+      1 => <_Section>[
+        _Section('Elicottero', [
+          choices(
+            flightHelicopters,
+            _flightHelicopterId,
+            (id) => _flightHelicopterId = id,
+          ),
+        ]),
+        _Section('Giorno del volo', [day(_flightDate, (d) => _flightDate = d)]),
+        _Section('Ore di volo', [
+          HoursWheel(
+            key: const ValueKey('flight'),
+            controller: _flightHoursCtrl,
+          ),
+        ]),
+        if (isMdbFlightHelicopter)
+          _Section('Attività a fuoco (poligono)?', [
+            BigChoices(
               children: [
-                for (final kind in usefulActivityKinds)
-                  ChoiceChip(
-                    label: Text(kind),
-                    selected: _usefulKind == kind,
-                    showCheckmark: false,
-                    onSelected: (_) => pick(() => _usefulKind = kind),
+                BigChoice(
+                  label: 'No',
+                  selected: !_flightIsPoligono,
+                  onTap: () => setState(() => _flightIsPoligono = false),
+                ),
+                BigChoice(
+                  label: 'Sì, poligono',
+                  selected: _flightIsPoligono,
+                  onTap: () => setState(() => _flightIsPoligono = true),
+                ),
+              ],
+            ),
+          ]),
+        _Section('Note', optional: true, [note(_flightDescCtrl)]),
+      ],
+      2 => <_Section>[
+        _Section('Elicottero', [
+          choices(
+            tobHelicopters,
+            _tobHelicopterId,
+            (id) => _tobHelicopterId = id,
+          ),
+        ]),
+        _Section('Giorno del volo', [day(_tobDate, (d) => _tobDate = d)]),
+        _Section('Ore di volo', [
+          HoursWheel(key: const ValueKey('tob'), controller: _tobHoursCtrl),
+        ]),
+        if (filteredCapabilities.isNotEmpty)
+          _Section('Capacità aggiuntiva', [
+            BigChoices(
+              children: [
+                BigChoice(
+                  label: 'Nessuna, solo volo',
+                  selected: _tobCapabilityId == null,
+                  onTap: () => setState(() => _tobCapabilityId = null),
+                ),
+                for (final c in filteredCapabilities)
+                  BigChoice(
+                    label: c.capabilityName,
+                    selected: _tobCapabilityId == c.tobCapabilityId,
+                    onTap: () =>
+                        setState(() => _tobCapabilityId = c.tobCapabilityId),
                   ),
               ],
             ),
-          ),
+          ]),
+        _Section('Note', optional: true, [note(_tobDescCtrl)]),
+      ],
+      3 => <_Section>[
+        _Section('Giorno del seminario', [
+          day(_seminarDate, (d) => _seminarDate = d),
         ]),
-        _Step('Data ed elicottero', [
-          LabeledField(
-            label: 'Data attività',
-            child: _DateTile(
-              date: _usefulDate,
-              onTap: () =>
-                  _pickDate((value) => _usefulDate = value, _usefulDate),
-            ),
-          ),
-          if (usefulHelicopters.isNotEmpty)
-            LabeledField(
-              label: 'Elicottero',
-              optional: true,
-              child: _HelicopterChips(
-                options: usefulHelicopters,
-                selected: _usefulHelicopterId,
-                onSelected: (id) => setState(
-                  () => _usefulHelicopterId = _usefulHelicopterId == id
-                      ? null
-                      : id,
-                ),
-              ),
-            ),
-        ]),
-        _Step('Descrizione', [
-          LabeledField(
-            label: 'Descrizione',
-            optional: true,
-            child: TextField(
-              controller: _usefulDescCtrl,
-              minLines: 2,
-              maxLines: 4,
-            ),
+        _Section('Note', optional: true, [
+          note(
+            _seminarDescCtrl,
+            hint: 'es. Sede: CAAE Viterbo - Nr. ordine giornale ...',
           ),
         ]),
       ],
-      _ => const <_Step>[],
+      4 => <_Section>[
+        _Section('Che cosa hai fatto', [
+          BigChoices(
+            children: [
+              for (final kind in usefulActivityKinds)
+                BigChoice(
+                  label: kind,
+                  selected: _usefulKind == kind,
+                  onTap: () => setState(() => _usefulKind = kind),
+                ),
+            ],
+          ),
+        ]),
+        _Section('Giorno', [day(_usefulDate, (d) => _usefulDate = d)]),
+        if (usefulHelicopters.isNotEmpty)
+          _Section('Elicottero', optional: true, [
+            BigChoices(
+              children: [
+                for (final h in usefulHelicopters)
+                  BigChoice(
+                    label: h.name,
+                    selected: _usefulHelicopterId == h.id,
+                    onTap: () => setState(
+                      () => _usefulHelicopterId = _usefulHelicopterId == h.id
+                          ? null
+                          : h.id,
+                    ),
+                  ),
+              ],
+            ),
+          ]),
+        _Section('Descrizione', optional: true, [note(_usefulDescCtrl)]),
+      ],
+      _ => const <_Section>[],
     };
 
-    // Mobile: un passo alla volta (le scelte uniche si saltano); desktop:
-    // tutti i campi su due colonne come prima.
-    final desk = desktopWidth(context);
-    final visible = steps.where((s) => !s.skip).toList();
-    _wizard = desk == null && visible.length > 1;
-    final step = _step.clamp(0, visible.isEmpty ? 0 : visible.length - 1);
-    final fields = _wizard
-        ? visible[step].children
-        : [for (final s in steps) ...s.children];
-    final lastStep = !_wizard || step == visible.length - 1;
-    final recap = switch (type) {
-      0 => [
-        maintenanceHelicopters
-            .where((h) => h.id == _maintenanceHelicopterId)
-            .firstOrNull
-            ?.code,
-        maintenanceCats
-            .where((c) => c.id == _maintenanceLicenseId)
-            .firstOrNull
-            ?.code,
-        if (_maintenancePrivilegeIds.isNotEmpty)
-          _maintenancePrivilegeIds
-              .map((id) => filteredPrivileges[id])
-              .join(', '),
-      ],
-      1 => [
-        flightHelicopters
-            .where((h) => h.id == _flightHelicopterId)
-            .firstOrNull
-            ?.code,
-      ],
-      2 => [
-        tobHelicopters.where((h) => h.id == _tobHelicopterId).firstOrNull?.code,
-      ],
-      4 => [_usefulKind],
-      _ => const <String?>[],
-    }.nonNulls.join(' · ');
+    final blocks = [
+      for (var i = 0; i < sections.length; i++)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StepTitle(i + 1, sections[i].title, optional: sections[i].optional),
+            ...sections[i].children,
+          ],
+        ),
+    ];
 
     final submit = switch (type) {
       0 => _submitMaintenance,
@@ -1002,157 +859,91 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _ => _submitUseful,
     };
 
-    // Da PC: pagina larga e campi su due colonne, nell'ordine (prima la
-    // sinistra dall'alto, poi la destra).
-    final half = (fields.length + 1) ~/ 2;
+    // Solo i tipi abilitati, a pulsanti grandi (al massimo 3 per riga).
+    final shown = [
+      for (var i = 0; i < _types.length; i++)
+        if (enabled[i]) i,
+    ];
+    // Da PC: pagina larga e sezioni su due colonne, nell'ordine.
+    final desk = desktopWidth(context);
+    final half = (blocks.length + 1) ~/ 2;
 
-    // Indietro del telefono: passo precedente prima di uscire.
-    return PopScope(
-      canPop: !_wizard || step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _step = step - 1);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
-          title: const Text('Nuova attività'),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: desk ?? 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        for (var i = 0; i < _types.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 6),
-                          // Larghezza secondo l'etichetta: a 360 dp anche
-                          // «Manutenzione» resta a 12 px con cinque tessere.
-                          Expanded(
-                            flex: _types[i].label.length + 4,
-                            child: _TypeTile(
-                              icon: _types[i].icon,
-                              label: _types[i].label,
-                              selected: i == type,
-                              enabled: enabled[i],
-                              onTap: () => enabled[i]
-                                  ? setState(() {
-                                      _type = i;
-                                      _step = 0;
-                                    })
-                                  : _showMessage(_types[i].disabled),
-                            ),
+    return Scaffold(
+      appBar: AppBar(
+        leading: const AdminAppBarLeading(fallbackRoute: '/dashboard'),
+        title: const Text('Nuova attività'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: desk ?? 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BigChoices(
+                    columns: shown.length > 3 ? 3 : shown.length,
+                    children: [
+                      for (final i in shown)
+                        _TypeTile(
+                          icon: _types[i].icon,
+                          label: _types[i].label,
+                          selected: i == type,
+                          onTap: () => setState(() => _type = i),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FormHeader(
+                            icon: _types[type].icon,
+                            title: _types[type].title,
+                            hint: _types[type].hint,
                           ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            FormHeader(
-                              icon: _types[type].icon,
-                              title: _types[type].title,
-                              hint: _types[type].hint,
-                            ),
-                            const SizedBox(height: 20),
-                            if (_wizard) ...[
-                              Row(
-                                children: [
-                                  if (step > 0)
-                                    IconButton(
-                                      tooltip: 'Passo precedente',
-                                      icon: const Icon(
-                                        Icons.arrow_back_rounded,
-                                      ),
-                                      onPressed: () =>
-                                          setState(() => _step = step - 1),
-                                    ),
-                                  Expanded(
-                                    child: Text(
-                                      'Passo ${step + 1} di ${visible.length} · '
-                                      '${visible[step].title}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleSmall,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              LinearProgressIndicator(
-                                value: (step + 1) / visible.length,
-                              ),
-                              if (recap.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    recap,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
+                          if (desk == null)
+                            ...blocks
+                          else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: blocks.sublist(0, half),
                                   ),
                                 ),
-                              const SizedBox(height: 16),
-                            ],
-                            if (desk == null)
-                              ...fields
-                            else
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: fields.sublist(0, half),
-                                    ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: blocks.sublist(half),
                                   ),
-                                  const SizedBox(width: 24),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: fields.sublist(half),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
+                                ),
+                              ],
+                            ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-        bottomNavigationBar: lastStep
-            ? SaveBar(
-                label: _types[type].submit,
-                icon: Icons.send_rounded,
-                saving: _saving,
-                onPressed: () => submit(user),
-              )
-            : Opacity(
-                opacity: visible[step].ready ? 1 : 0.5,
-                child: SaveBar(
-                  label: 'Avanti',
-                  icon: Icons.arrow_forward_rounded,
-                  saving: false,
-                  onPressed: () => visible[step].ready
-                      ? setState(() => _step = step + 1)
-                      : _showMessage('Fai prima la scelta.'),
-                ),
-              ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SaveBar(
+        label: _types[type].submit,
+        icon: Icons.send_rounded,
+        saving: _saving,
+        onPressed: () => submit(user),
       ),
     );
   }
@@ -1186,20 +977,13 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   }
 }
 
-/// Passo dell'inserimento guidato: [skip] = scelta già fatta da sola (unica
-/// opzione), [ready] = si può andare avanti.
-class _Step {
-  const _Step(
-    this.title,
-    this.children, {
-    this.skip = false,
-    this.ready = true,
-  });
+/// Sezione numerata del modulo; [optional] = «(se serve)» nel titolo.
+class _Section {
+  const _Section(this.title, this.children, {this.optional = false});
 
   final String title;
   final List<Widget> children;
-  final bool skip;
-  final bool ready;
+  final bool optional;
 }
 
 class _HelicopterOption {
@@ -1219,137 +1003,48 @@ class _TypeTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
-    required this.enabled,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
-  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final color = selected ? AppColors.textPrimary : AppColors.textSecondary;
-    return Opacity(
-      opacity: enabled ? 1 : 0.4,
-      child: Material(
-        color: selected ? AppColors.accent : AppColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? AppColors.accentGlow : AppColors.border,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Column(
-              children: [
-                Icon(icon, size: 22, color: color),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return Material(
+      color: selected ? AppColors.accent : AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: selected ? AppColors.accentGlow : AppColors.border,
+          width: 2,
         ),
       ),
-    );
-  }
-}
-
-class _HelicopterChips extends StatelessWidget {
-  const _HelicopterChips({
-    required this.options,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final List<_HelicopterOption> options;
-  final int? selected;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final item in options)
-          ChoiceChip(
-            label: Text(item.name),
-            selected: item.id == selected,
-            showCheckmark: false,
-            onSelected: (_) => onSelected(item.id),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          child: Column(
+            children: [
+              Icon(icon, size: 30, color: color),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
-      ],
-    );
-  }
-}
-
-/// Data con l'aspetto di un campo; `compact` per le colonne affiancate.
-class _DateTile extends StatelessWidget {
-  const _DateTile({
-    required this.date,
-    required this.onTap,
-    this.compact = false,
-  });
-
-  final DateTime? date;
-  final VoidCallback onTap;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = this.date;
-    final textTheme = Theme.of(context).textTheme;
-    String? relative;
-    if (date != null && !compact) {
-      final now = DateTime.now();
-      final days = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).difference(DateTime(date.year, date.month, date.day)).inDays;
-      relative = switch (days) {
-        0 => 'oggi',
-        1 => 'ieri',
-        _ => '$days giorni fa',
-      };
-    }
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.event_outlined),
-          suffixText: relative,
-        ),
-        child: Text(
-          date == null
-              ? 'Seleziona'
-              : DateFormat(
-                  compact ? 'dd/MM/yyyy' : 'EEE d MMM yyyy',
-                  'it',
-                ).format(date),
-          style: date == null
-              ? textTheme.bodyLarge?.copyWith(color: AppColors.textHint)
-              : textTheme.bodyLarge,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
       ),
     );
