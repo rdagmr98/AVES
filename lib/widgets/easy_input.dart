@@ -771,3 +771,71 @@ class _HoursWheelState extends State<HoursWheel> {
     },
   );
 }
+
+/// Tessera di un tipo di attività: icona ed etichetta su gradiente come le
+/// card della home. Nella fila della pagina d'inserimento e nel ventaglio del
+/// "+" della home, così i due punti d'ingresso si somigliano.
+class TypeTile extends StatelessWidget {
+  const TypeTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.enabled = true,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
+    final color = enabled ? AppColors.textPrimary : AppColors.textSecondary;
+    return Opacity(
+      opacity: enabled ? 1 : 0.38,
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: enabled
+                ? const LinearGradient(
+                    colors: [AppColors.surfaceVariant, AppColors.surface],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  )
+                : null,
+            color: enabled ? null : AppColors.surface,
+            borderRadius: radius,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+              child: Column(
+                children: [
+                  Icon(icon, size: 22, color: color),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

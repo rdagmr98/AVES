@@ -1,13 +1,8 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
 import 'package:aves_currency/constants/app_constants.dart';
 import 'package:aves_currency/models/user_models.dart';
 import 'package:aves_currency/providers/auth_provider.dart';
 import 'package:aves_currency/screens/activities/add_activity_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -15,39 +10,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'render_helpers.dart';
+
 // Inserimento passo passo su due telefoni, dall'ingresso al riepilogo:
 // niente overflow, rotelle e tastiera che scrivono le ore, invio che porta al
 // riepilogo. Scritture su un finto GitHub. PNG in build/add_previews/.
-
-Future<void> _loadFonts() async {
-  const dir = r'C:\tools\flutter\bin\cache\artifacts\material_fonts';
-  final roboto = FontLoader('Roboto');
-  for (final f in ['regular', 'medium', 'bold', 'black']) {
-    final file = File('$dir\\roboto-$f.ttf');
-    if (file.existsSync()) {
-      roboto.addFont(
-        Future.value(ByteData.sublistView(file.readAsBytesSync())),
-      );
-    }
-  }
-  await roboto.load();
-  // stesso Roboto anche come font di base dei test (titoli, SnackBar)
-  final base = FontLoader('Ahem');
-  for (final f in ['regular', 'medium', 'bold', 'black']) {
-    final file = File('$dir\\roboto-$f.ttf');
-    if (file.existsSync()) {
-      base.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
-    }
-  }
-  await base.load();
-  final icons = File('$dir\\materialicons-regular.otf');
-  if (icons.existsSync()) {
-    await (FontLoader(
-          'MaterialIcons',
-        )..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync()))))
-        .load();
-  }
-}
 
 class _FakeAuth extends AuthProvider {
   final _now = DateTime(2026, 12, 8);
@@ -107,32 +74,10 @@ class _FakeAuth extends AuthProvider {
   ];
 }
 
-final _key = GlobalKey();
-
-Future<void> _shot(WidgetTester tester, String name) async {
-  // immagini degli elicotteri: lettura e decodifica fuori dal tempo finto
-  await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 300)),
-  );
-  await tester.pumpAndSettle();
-  expect(tester.takeException(), isNull, reason: name);
-  final boundary =
-      _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final bytes = await tester.runAsync(() async {
-    final img = await boundary.toImage(pixelRatio: 1.0);
-    return (await img.toByteData(
-      format: ui.ImageByteFormat.png,
-    ))!.buffer.asUint8List();
-  });
-  File('build/add_previews/$name.png')
-    ..parent.createSync(recursive: true)
-    ..writeAsBytesSync(bytes!);
-}
-
 /// Pagina d'ingresso su un telefono di [size] dp con testo a [scale], finto
 /// utente, finto GitHub.
 Future<void> _open(WidgetTester tester, Size size, double scale) async {
-  await _loadFonts();
+  await loadTestFonts();
   await initializeDateFormatting('it');
   tester.view
     ..physicalSize = size * 2.0
@@ -143,7 +88,7 @@ Future<void> _open(WidgetTester tester, Size size, double scale) async {
   );
   await tester.pumpWidget(
     RepaintBoundary(
-      key: _key,
+      key: shotKey,
       child: ProviderScope(
         overrides: [authProvider.overrideWith((ref) => _FakeAuth())],
         child: MaterialApp.router(
@@ -172,7 +117,8 @@ void main() {
     ('a', const Size(360, 900), 1.0),
     ('b', const Size(360, 740), 1.3),
   ]) {
-    Future<void> shot(WidgetTester t, String name) => _shot(t, '${v}_$name');
+    Future<void> shot(WidgetTester t, String name) =>
+        saveShot(t, 'add_previews', '${v}_$name');
 
     testWidgets('$v manutenzione con ordine di lavoro', (tester) async {
       await http.runWithClient(() async {

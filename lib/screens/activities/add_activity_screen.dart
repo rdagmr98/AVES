@@ -1123,10 +1123,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                             // «Manutenzione» resta a 12 px con cinque tessere.
                             Expanded(
                               flex: _types[i].label.length + 4,
-                              child: _TypeTile(
+                              child: TypeTile(
                                 icon: _types[i].icon,
                                 label: _types[i].label,
-                                selected: false,
                                 enabled: enabled[i],
                                 onTap: () => enabled[i]
                                     ? setState(() {
@@ -1692,85 +1691,4 @@ class _HelicopterOption {
   final int id;
   final String code;
   final String name;
-}
-
-class _TypeTile extends StatelessWidget {
-  const _TypeTile({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(16);
-    final color = selected || enabled
-        ? AppColors.textPrimary
-        : AppColors.textSecondary;
-    return Opacity(
-      opacity: enabled ? 1 : 0.38,
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: selected
-                ? LinearGradient(
-                    colors: [
-                      AppColors.accent,
-                      Color.lerp(AppColors.accent, AppColors.surface, 0.35)!,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : enabled
-                ? const LinearGradient(
-                    colors: [AppColors.surfaceVariant, AppColors.surface],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  )
-                : null,
-            color: selected || enabled ? null : AppColors.surface,
-            borderRadius: radius,
-            border: Border.all(
-              color: selected
-                  ? AppColors.accentGlow.withValues(alpha: 0.7)
-                  : AppColors.border,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              child: Column(
-                children: [
-                  Icon(icon, size: 22, color: color),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
