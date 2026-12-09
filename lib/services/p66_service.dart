@@ -45,6 +45,17 @@ class P66UserData {
     P66Status.warning => 'WARNING',
     P66Status.noGo => 'NO GO',
   };
+
+  /// Stato P-66 come currency, per la dashboard privilegi col criterio P-66.
+  CurrencyStatus get asCurrency => CurrencyStatus(
+    status: switch (status) {
+      P66Status.go => CurrencyStatusEnum.valid,
+      P66Status.warning => CurrencyStatusEnum.warning,
+      P66Status.noGo => CurrencyStatusEnum.expired,
+    },
+    lastActivityDate: lastActivityDate,
+    label: 'P-66 — $monthCount/6 mesi negli ultimi 24 · $statusReason',
+  );
 }
 
 class P66Service {
@@ -167,6 +178,39 @@ class P66Service {
     return reasons.isEmpty ? 'Requisiti completi' : reasons.join(' · ');
   }
 
+  P66UserData forUser(UserProfile user, List<UserLicense> licenses) {
+    final licenseTypes =
+        (licenses.toList()..sort(
+              (a, b) => compareLicenseCode(a.licenseCode, b.licenseCode),
+            ))
+            .map((item) => item.licenseName)
+            .toSet()
+            .toList();
+    final coveredMonths = monthsInLast24(user.id);
+    final monthCount = coveredMonths.length;
+    final validSeminars = validSeminarTypesInLast24(user.id).toList()..sort();
+    final missingSeminars = missingSeminarsInLast24(user.id);
+    return P66UserData(
+      user: user,
+      licenseTypes: licenseTypes.isEmpty ? '-' : licenseTypes.join(', '),
+      licenseNumber: user.numeroLicenza ?? '-',
+      monthCount: monthCount,
+      status: getP66Status(
+        monthCount: monthCount,
+        hasRequiredSeminars: missingSeminars.isEmpty,
+      ),
+      coveredMonths: coveredMonths,
+      validSeminars: validSeminars,
+      missingSeminars: missingSeminars,
+      statusReason: buildStatusReason(
+        monthCount: monthCount,
+        missingSeminars: missingSeminars,
+      ),
+      lastActivityDate: lastActivityDate(user.id),
+      lastSeminarDate: lastSeminarDate(user.id),
+    );
+  }
+
   Future<List<P66UserData>> getAllP66Data() async {
     final rows = <P66UserData>[];
     final users = await _userService.getAllUsers();
@@ -177,40 +221,7 @@ class P66Service {
       if (licenses.isEmpty && privileges.isEmpty) {
         continue;
       }
-
-      final licenseTypes =
-          (licenses.toList()..sort(
-                (a, b) => compareLicenseCode(a.licenseCode, b.licenseCode),
-              ))
-              .map((item) => item.licenseName)
-              .toSet()
-              .toList();
-      final coveredMonths = monthsInLast24(user.id);
-      final monthCount = coveredMonths.length;
-      final validSeminars = validSeminarTypesInLast24(user.id).toList()..sort();
-      final missingSeminars = missingSeminarsInLast24(user.id);
-
-      rows.add(
-        P66UserData(
-          user: user,
-          licenseTypes: licenseTypes.isEmpty ? '-' : licenseTypes.join(', '),
-          licenseNumber: user.numeroLicenza ?? '-',
-          monthCount: monthCount,
-          status: getP66Status(
-            monthCount: monthCount,
-            hasRequiredSeminars: missingSeminars.isEmpty,
-          ),
-          coveredMonths: coveredMonths,
-          validSeminars: validSeminars,
-          missingSeminars: missingSeminars,
-          statusReason: buildStatusReason(
-            monthCount: monthCount,
-            missingSeminars: missingSeminars,
-          ),
-          lastActivityDate: lastActivityDate(user.id),
-          lastSeminarDate: lastSeminarDate(user.id),
-        ),
-      );
+      rows.add(forUser(user, licenses));
     }
 
     rows.sort((a, b) => a.user.sortKey.compareTo(b.user.sortKey));

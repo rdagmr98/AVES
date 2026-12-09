@@ -24,7 +24,6 @@ import 'screens/auth/change_password_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/dashboard/admin_crew_dashboard.dart';
-import 'screens/dashboard/admin_p66_dashboard.dart';
 import 'screens/dashboard/admin_privileges_dashboard.dart';
 import 'screens/dashboard/user_dashboard.dart';
 import 'screens/profile/profile_screen.dart';
@@ -67,10 +66,6 @@ class _AvesAppState extends ConsumerState<AvesApp> {
       GoRoute(
         path: '/admin/priv',
         builder: (context, state) => const AdminPrivilegesDashboard(),
-      ),
-      GoRoute(
-        path: '/admin/p66',
-        builder: (context, state) => const AdminP66Dashboard(),
       ),
       GoRoute(
         path: '/admin/crew',
@@ -121,7 +116,7 @@ class _AvesAppState extends ConsumerState<AvesApp> {
       final auth = ref.read(authProvider);
       final location = state.matchedLocation;
       const publicRoutes = {'/', '/login', '/register'};
-      const adminPrivRoutes = {'/admin/priv', '/admin/pta', '/admin/p66'};
+      const adminPrivRoutes = {'/admin/priv', '/admin/pta'};
       const adminRoutes = {
         '/admin/priv',
         '/admin/crew',
@@ -130,7 +125,6 @@ class _AvesAppState extends ConsumerState<AvesApp> {
         '/admin/settings',
         '/admin/insert',
         '/admin/pta',
-        '/admin/p66',
       };
 
       String defaultHome() {

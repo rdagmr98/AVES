@@ -14,6 +14,7 @@ import '../../services/gh_db_service.dart';
 import '../../services/activity_service.dart';
 import '../../services/currency_history.dart';
 import '../../services/currency_service.dart';
+import '../../services/p66_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/report_service.dart';
 import '../../services/user_service.dart';
@@ -50,6 +51,7 @@ class _AdminPrivilegesDashboardState
   final _currencyService = CurrencyService();
   final _reportService = ReportService();
   final _ptaService = PtaService();
+  final _p66Service = P66Service();
   final _searchCtrl = TextEditingController();
 
   bool _loading = true;
@@ -69,13 +71,21 @@ class _AdminPrivilegesDashboardState
   _MaintenanceSortMode _sortMode = _MaintenanceSortMode.status;
   // Elicotteri su cui si calcola GO / NO GO; null = tutti.
   Set<int>? _goHeliIds;
+  // Criterio currency: false = MdQ (privilegio, ultima attività + 6 mesi),
+  // true = P-66 (6 mesi di attività negli ultimi 24 + NAM e MHF).
+  // ponytail: preferenza per dispositivo, nel profilo se servisse ovunque.
+  bool _p66 = false;
+  static const _p66PrefsKey = 'currency_criterion_p66';
 
   @override
   void initState() {
     super.initState();
     GhDbService().changes.addListener(_loadData);
-    _loadGoHeliIds().then((ids) {
+    _loadGoHeliIds().then((ids) async {
       _goHeliIds = ids;
+      _p66 =
+          (await SharedPreferences.getInstance()).getBool(_p66PrefsKey) ??
+          false;
       if (mounted) _loadData();
     });
   }
@@ -85,6 +95,13 @@ class _AdminPrivilegesDashboardState
     GhDbService().changes.removeListener(_loadData);
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _setP66(bool value) async {
+    if (value == _p66) return;
+    setState(() => _p66 = value);
+    await (await SharedPreferences.getInstance()).setBool(_p66PrefsKey, value);
+    await _loadData();
   }
 
   void _toggleFilterId(List<int> values, int id) {
@@ -446,15 +463,18 @@ class _AdminPrivilegesDashboardState
 
       final perPrivilegeCurrency = await _currencyService
           .getPerPrivilegeCurrency(user.id, helicopterTypeIds: scope);
+      final p66 = _p66Service.forUser(user, licenses);
 
       rows.add(
         _MaintenanceUserRow(
           user: user,
           licenses: licenses,
           privileges: privileges,
-          status: status,
+          // La PTA non vista ferma in entrambi i criteri.
+          status: _p66 && !status.isSuspended ? p66.asCurrency : status,
           lastActivityDate: lastActivity?.effectiveDate,
           perPrivilegeCurrency: perPrivilegeCurrency,
+          p66: p66,
         ),
       );
     }
@@ -817,6 +837,29 @@ class _AdminPrivilegesDashboardState
         detail: '$ptaText$extra',
         badge: 'NO GO – PTA',
         badgeColor: const Color(0xFF8E44AD),
+      );
+    }
+
+    final p66 = row.p66;
+    if (_p66 && p66 != null) {
+      final color = row.status.isWarning
+          ? AppColors.currencyWarning
+          : AppColors.currencyExpired;
+      final noSeminar = !p66.hasRequiredSeminars;
+      final warn = row.status.isWarning;
+      return (
+        key: noSeminar ? 'p66_sem' : (warn ? 'p66_quasi' : 'p66_mesi'),
+        title: noSeminar
+            ? 'Seminario NAM / MHF mancante negli ultimi 24 mesi'
+            : warn
+            ? '4 o 5 mesi di attività negli ultimi 24'
+            : 'Meno di 4 mesi di attività negli ultimi 24',
+        icon: noSeminar ? Icons.school_outlined : Icons.calendar_month_outlined,
+        color: color,
+        severity: row.status.isWarning ? 1 : 0,
+        detail: p66.statusReason,
+        badge: '${p66.monthCount}/6 mesi',
+        badgeColor: color,
       );
     }
 
@@ -1319,11 +1362,19 @@ class _AdminPrivilegesDashboardState
               },
             ),
             ListTile(
-              leading: const Icon(Icons.article_outlined),
-              title: const Text('Sezione P-66'),
+              leading: const Icon(Icons.assignment_outlined),
+              title: const Text('Registro D-P3-02'),
               onTap: () {
                 Navigator.of(context).pop();
-                context.go('/admin/p66');
+                _printRegister();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('Report P-66'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _reportService.downloadP66Report();
               },
             ),
             ListTile(
@@ -1703,6 +1754,30 @@ class _AdminPrivilegesDashboardState
           Wrap(
             spacing: 6,
             runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Criterio',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              FilterPill(
+                label: 'MdQ',
+                tooltip:
+                    'Per privilegio: ultima attività + 6 mesi di calendario',
+                selected: !_p66,
+                onTap: () => _setP66(false),
+              ),
+              FilterPill(
+                label: 'P-66',
+                tooltip: '6 mesi di attività negli ultimi 24, NAM e MHF validi',
+                selected: _p66,
+                onTap: () => _setP66(true),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
               FilterPill(
                 label: 'NO GO ($expiredCount)',
@@ -1874,6 +1949,85 @@ class _AdminPrivilegesDashboardState
     );
   }
 
+  /// Registro giornate utili (D-P3-02): periodo predefinito = trimestre in
+  /// corso, perché a fine trimestre il Reparto comunica il 25%.
+  Future<void> _printRegister() async {
+    final now = DateTime.now();
+    final q = DateTime(now.year, (now.month - 1) ~/ 3 * 3 + 1);
+    var period = DateTimeRange(start: q, end: DateTime(q.year, q.month + 3, 0));
+    OrgUnit? unit;
+    final units = ref.read(authProvider).orgUnits;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Registro D-P3-02'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Giornate utili per tecnico, precompilate con le attività '
+                  'validate. Restano le firme in fondo.',
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.date_range, size: 18),
+                  label: Text(
+                    '${_formatDate(period.start)} – ${_formatDate(period.end)}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onPressed: () async {
+                    final r = await showDateRangeDialog(
+                      ctx,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(now.year + 1, 12, 31),
+                      initialDateRange: period,
+                    );
+                    if (r != null) setDialogState(() => period = r);
+                  },
+                ),
+                const SizedBox(height: 12),
+                const Text('U.O.'),
+                const SizedBox(height: 4),
+                AppDropdown<OrgUnit?>(
+                  initialValue: unit,
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Tutte')),
+                    for (final u in units)
+                      DropdownMenuItem(
+                        value: u,
+                        child: Text(u.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setDialogState(() => unit = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Annulla'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Stampa'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _reportService.downloadUsefulDaysRegister(
+      from: period.start,
+      to: period.end,
+      unit: unit,
+    );
+  }
+
   String _formatDate(DateTime? date) {
     if (date == null) {
       return '-';
@@ -2027,9 +2181,15 @@ class _AdminPrivilegesDashboardState
             ),
             const SizedBox(height: 8),
             _NavButton(
-              label: 'Sezione P-66',
-              icon: Icons.article_outlined,
-              onTap: () => context.go('/admin/p66'),
+              label: 'Registro D-P3-02',
+              icon: Icons.assignment_outlined,
+              onTap: _printRegister,
+            ),
+            const SizedBox(height: 8),
+            _NavButton(
+              label: 'Report P-66',
+              icon: Icons.picture_as_pdf_outlined,
+              onTap: _reportService.downloadP66Report,
             ),
             const SizedBox(height: 8),
             _NavButton(
@@ -2064,6 +2224,7 @@ class _MaintenanceUserRow {
     required this.status,
     required this.lastActivityDate,
     this.perPrivilegeCurrency = const [],
+    this.p66,
   });
 
   final UserProfile user;
@@ -2072,6 +2233,7 @@ class _MaintenanceUserRow {
   final CurrencyStatus status;
   final DateTime? lastActivityDate;
   final List<PrivilegeCurrencyStatus> perPrivilegeCurrency;
+  final P66UserData? p66;
 }
 
 class _StatCardData {
@@ -2905,6 +3067,25 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
               onPressed: () => _deleteSeminar(s),
             ),
           ),
+        if (_row.p66 case final p?) ...[
+          const SizedBox(height: 16),
+          _sectionTitle('P-66 · ${p.monthCount}/6 mesi negli ultimi 24'),
+          Text(p.statusReason),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (p.coveredMonths.isEmpty)
+                const Chip(label: Text('Nessun mese con attività')),
+              for (final m in p.coveredMonths)
+                Chip(
+                  label: Text('${m.substring(5)}/${m.substring(0, 4)}'),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         _sectionTitle('Storico currency'),
         if (_history.isEmpty)

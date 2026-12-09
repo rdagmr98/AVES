@@ -142,7 +142,7 @@ class _GroupSeminarScreenState extends ConsumerState<GroupSeminarScreen> {
           ),
         ),
       );
-      context.go('/admin/p66');
+      context.go('/admin/priv');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

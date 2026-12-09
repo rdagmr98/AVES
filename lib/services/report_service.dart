@@ -135,7 +135,7 @@ class ReportService {
         'Cognome',
         'Tipo Licenza',
         'N. Licenza',
-        'Mesi Attività 24m',
+        'Mesi su 24 (min. 6)',
         'Seminari',
         'Stato P-66',
         'Dettaglio',
