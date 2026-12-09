@@ -781,12 +781,16 @@ class TypeTile extends StatelessWidget {
     required this.icon,
     required this.label,
     this.enabled = true,
+    this.selected = false,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool enabled;
+
+  /// Tipo mostrato, in «Le mie attività».
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -800,15 +804,23 @@ class TypeTile extends StatelessWidget {
         child: Ink(
           decoration: BoxDecoration(
             gradient: enabled
-                ? const LinearGradient(
-                    colors: [AppColors.surfaceVariant, AppColors.surface],
+                ? LinearGradient(
+                    colors: [
+                      selected
+                          ? AppColors.accent.withValues(alpha: 0.55)
+                          : AppColors.surfaceVariant,
+                      AppColors.surface,
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   )
                 : null,
             color: enabled ? null : AppColors.surface,
             borderRadius: radius,
-            border: Border.all(color: AppColors.border),
+            border: Border.all(
+              color: selected ? AppColors.accentGlow : AppColors.border,
+              width: selected ? 1.5 : 1,
+            ),
           ),
           child: InkWell(
             onTap: onTap,
