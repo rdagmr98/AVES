@@ -88,17 +88,19 @@ Map<String, DateTime> seminarExpiries(
 /// esperienza manutentiva nei 2 anni precedenti. AMC: anche a blocchi,
 /// registrata in giornate o frazioni (logbook). Per una MO P-2005 vale questo
 /// (le AMC 145.A.35 sono della P-145).
-/// ponytail: 6 mesi = 26 settimane x 5 giorni lavorativi = 130 giornate, cioè
-/// 6/24 dei giorni lavorativi in 2 anni (il 25% della lettera Brigata
-/// Sostegno 0015229); festività non tolte, quindi qualche giornata in più.
-const p66RequiredDays = 130;
+/// 6 mesi = 26 settimane x 3,5 giorni = 91 giornate: conversione della
+/// AER(EP).DT-2019-024 § 5.1.1 (1 settimana = 3,5 giorni, 1 giorno = 6 ore),
+/// scritta per l'esperienza di base e applicata per analogia: va scritta nel
+/// MdQ. ponytail: ogni giornata utile del D-P3-02 vale un giorno intero; per le
+/// frazioni (6 ore = 1 giorno) servirebbero le ore per attività.
+const p66RequiredDays = 91;
 
 /// AMC 66.A.20(b)2: al massimo il 20% della durata da formazione, supporto
 /// tecnico, gestione e pianificazione = attività «Altro» (`useful_acts.json`).
 const p66MaxOtherDays = p66RequiredDays ~/ 5;
 
 /// In scadenza da 4 mesi su 6.
-const p66WarningDays = 87;
+const p66WarningDays = p66RequiredDays * 2 ~/ 3;
 
 DateTime p66From(DateTime now) => DateTime(now.year - 2, now.month, now.day);
 
@@ -135,7 +137,7 @@ class P66Days {
   bool get met => counted >= p66RequiredDays || ojtInitial != null;
 
   /// Ultimo giorno con il requisito se non si lavora più: quando esce dalla
-  /// finestra la giornata che porta sotto le 130, o 2 anni dall'OJT iniziale.
+  /// finestra la giornata che porta sotto la soglia, o 2 anni dall'OJT iniziale.
   DateTime? get expiry {
     DateTime? byDays;
     if (counted >= p66RequiredDays) {

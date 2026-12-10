@@ -322,7 +322,7 @@ pw.Document buildCslPdf({
                 'variazione passa da un modulo C-P4-01. Le categorie sono '
                 'quelle della Licenza di Manutentore Aeronautico Militare '
                 '(AER(EP).P-66). '
-                '${p66 ? 'Currency secondo AER(EP).P-66 66.A.20(b)2: 6 mesi di esperienza (130 giornate utili) negli ultimi 2 anni, sul tipo e nella categoria, con seminari NAM e MHF validi; la scadenza è quella del requisito.' : 'La scadenza è la prima scadenza della currency manutentiva.'}'
+                '${p66 ? 'Currency secondo AER(EP).P-66 66.A.20(b)2: 6 mesi di esperienza ($p66RequiredDays giornate utili, AER(EP).DT-2019-024) negli ultimi 2 anni, sul tipo e nella categoria, con seminari NAM e MHF validi; la scadenza è quella del requisito.' : 'La scadenza è la prima scadenza della currency manutentiva.'}'
                 '${timbri ? ' Timbro: numero di autorizzazione e forma della categoria (procedura P4-04).' : ''}',
                 style: const pw.TextStyle(fontSize: 10, color: _ink),
               ),

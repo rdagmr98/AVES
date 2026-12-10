@@ -68,6 +68,9 @@ class _AdminPrivilegesDashboardState
   final List<int> _privilegeTypeIds = [];
   // Timbro: categoria del timbro ('C', 'B', 'A', `stampKind`) o '-' = senza.
   final List<String> _stampFilters = [];
+  // Numero di timbro esatto («17» = 017), separato dalla ricerca per nome.
+  String _stampNumber = '';
+  final _stampCtrl = TextEditingController();
   bool _andMode = false;
   bool _onlyTi = false;
   bool _onlyEtp = false;
@@ -75,7 +78,7 @@ class _AdminPrivilegesDashboardState
   // Elicotteri su cui si calcola GO / NO GO; null = tutti.
   Set<int>? _goHeliIds;
   // Criterio currency: false = MdQ (privilegio, ultima attività + 6 mesi),
-  // true = P-66 66.A.20(b)2 (130 giornate utili in 24 mesi + NAM e MHF).
+  // true = P-66 66.A.20(b)2 (`p66RequiredDays` giornate in 24 mesi + NAM e MHF).
   // ponytail: preferenza per dispositivo, nel profilo se servisse ovunque.
   bool _p66 = false;
   static const _p66PrefsKey = 'currency_criterion_p66';
@@ -97,6 +100,7 @@ class _AdminPrivilegesDashboardState
   void dispose() {
     GhDbService().changes.removeListener(_loadData);
     _searchCtrl.dispose();
+    _stampCtrl.dispose();
     super.dispose();
   }
 
@@ -144,6 +148,7 @@ class _AdminPrivilegesDashboardState
       _helicopterTypeIds.length +
       _privilegeTypeIds.length +
       _stampFilters.length +
+      (_stampNumber.trim().isEmpty ? 0 : 1) +
       (_onlyTi ? 1 : 0) +
       (_onlyEtp ? 1 : 0);
 
@@ -155,6 +160,8 @@ class _AdminPrivilegesDashboardState
       _helicopterTypeIds.clear();
       _privilegeTypeIds.clear();
       _stampFilters.clear();
+      _stampNumber = '';
+      _stampCtrl.clear();
       _onlyTi = false;
       _onlyEtp = false;
       _search = '';
@@ -553,8 +560,7 @@ class _AdminPrivilegesDashboardState
       final matchesSearch =
           search.isEmpty ||
           row.user.fullName.toLowerCase().contains(search) ||
-          (row.user.numeroLicenza ?? '').toLowerCase().contains(search) ||
-          row.user.timbri.any((n) => stampLabel(n).contains(search));
+          (row.user.numeroLicenza ?? '').toLowerCase().contains(search);
 
       final rowStatusKey = (row.status.isExpired || row.status.isSuspended)
           ? 'expired'
@@ -588,11 +594,15 @@ class _AdminPrivilegesDashboardState
       final matchesQualifications =
           (!_onlyTi || row.user.isTi) && (!_onlyEtp || row.user.isEtp);
       final stamps = row.user.timbri;
+      final stampNo = int.tryParse(_stampNumber.trim());
       final matchesStamp =
-          _stampFilters.isEmpty ||
-          (stamps.isEmpty
-              ? _stampFilters.contains('-')
-              : stamps.any((n) => _stampFilters.contains(stampKind(n).$1)));
+          (stampNo == null || stamps.contains(stampNo)) &&
+          (_stampFilters.isEmpty ||
+              (stamps.isEmpty
+                  ? _stampFilters.contains('-')
+                  : stamps.any(
+                      (n) => _stampFilters.contains(stampKind(n).$1),
+                    )));
 
       return matchesSearch &&
           matchesFilters &&
@@ -2063,7 +2073,7 @@ class _AdminPrivilegesDashboardState
             TextField(
               controller: _searchCtrl,
               decoration: const InputDecoration(
-                hintText: 'Cerca nome, licenza o timbro',
+                hintText: 'Cerca nome o licenza',
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -2162,6 +2172,19 @@ class _AdminPrivilegesDashboardState
                     selected: _stampFilters.contains(key),
                     onTap: () => _toggleFilterValue(_stampFilters, key),
                   ),
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                    controller: _stampCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: 'N. timbro',
+                      prefixIcon: Icon(Icons.tag, size: 18),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _stampNumber = v),
+                  ),
+                ),
               ],
             ),
             FilterSection(

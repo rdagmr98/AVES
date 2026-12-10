@@ -19,20 +19,20 @@ void main() {
     'activity_date': from,
     'date_from': from,
     'date_to': to,
-    if (desc != null) 'description': desc,
+    'description': ?desc,
   };
 
-  test('130 giornate, riallineamenti esclusi, scadenza', () {
+  test('91 giornate, riallineamenti esclusi, scadenza', () {
     final d = p66Days(
       'u',
       [
-        act('2025-06-02', '2025-10-09'), // 130 giorni
+        act('2025-06-02', '2025-08-31'), // 91 giorni
         act('2026-11-01', '2026-11-01', desc: 'Riallineamento currency'),
       ],
       const [],
       now,
     );
-    expect(d.counted, 130);
+    expect(d.counted, p66RequiredDays);
     expect(d.met, isTrue);
     // esce il 02/06/2025 e si scende a 129
     expect(d.expiry, DateTime(2027, 6, 2));
@@ -41,7 +41,7 @@ void main() {
   test('attività «Altro» al massimo il 20%', () {
     final d = p66Days(
       'u',
-      [act('2025-06-02', '2025-09-13')], // 104 giorni
+      [act('2025-06-02', '2025-08-13')], // 73 giorni
       [
         for (var i = 0; i < 40; i++)
           {
@@ -56,10 +56,10 @@ void main() {
       ],
       now,
     );
-    expect(d.counted, 104 + p66MaxOtherDays);
+    expect(d.counted, 73 + p66MaxOtherDays);
     expect(d.expiry, DateTime(2027, 6, 2));
     expect(
-      p66Days('u', [act('2025-06-02', '2025-09-13')], const [], now).met,
+      p66Days('u', [act('2025-06-02', '2025-08-13')], const [], now).met,
       isFalse,
     );
   });
@@ -106,7 +106,7 @@ void main() {
         for (final h in [1, 2])
           {'user_id': 'u', 'helicopter_type_id': h, 'privilege_type_id': 1},
       ],
-      maintenanceActs: [act('2025-06-02', '2025-10-09')],
+      maintenanceActs: [act('2025-06-02', '2025-08-31')],
       periodDays: 180,
       now: now,
       p66: true,
