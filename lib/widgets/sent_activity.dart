@@ -81,6 +81,7 @@ Future<List<SentActivity>> loadSentActivities(
               a.dateFrom != null && a.dateTo != null
                   ? 'Dal ${short.format(a.dateFrom!)} al ${short.format(a.dateTo!)}'
                   : df.format(a.activityDate),
+              ?a.amcLabel,
               if (text(a.ordineLavoro) != null)
                 'Ordine di lavoro ${a.ordineLavoro}',
               if (text(a.numeroCorrozzella) != null)

@@ -164,6 +164,10 @@ class CurrencyCriteria {
   }
 }
 
+// AMC 66.A.20(b)2: tipo di manutenzione e ruolo per ogni attività.
+const maintenanceLevels = ['Linea', 'Base'];
+const maintenanceRoles = ['Eseguita', 'Supervisionata', 'Rilasciata'];
+
 class MaintenanceActivity {
   final int? id;
   final String userId;
@@ -179,6 +183,9 @@ class MaintenanceActivity {
   final String? matricolaMilitare;
   final String? numeroCorrozzella;
   final String? ordineLavoro;
+  // Uno di [maintenanceLevels]; ruoli di [maintenanceRoles] separati da ', '.
+  final String? livello;
+  final String? ruolo;
   final bool isValidated;
   final String? validatedBy;
   final DateTime? validatedAt;
@@ -205,6 +212,8 @@ class MaintenanceActivity {
     this.matricolaMilitare,
     this.numeroCorrozzella,
     this.ordineLavoro,
+    this.livello,
+    this.ruolo,
     this.isValidated = false,
     this.validatedBy,
     this.validatedAt,
@@ -236,6 +245,8 @@ class MaintenanceActivity {
     matricolaMilitare: j['matricola_militare'] as String?,
     numeroCorrozzella: j['numero_corrozzella'] as String?,
     ordineLavoro: j['ordine_lavoro'] as String?,
+    livello: j['livello'] as String?,
+    ruolo: j['ruolo'] as String?,
     isValidated: j['is_validated'] as bool? ?? false,
     validatedBy: j['validated_by'] as String?,
     validatedAt: j['validated_at'] != null
@@ -277,10 +288,18 @@ class MaintenanceActivity {
     if (matricolaMilitare != null) 'matricola_militare': matricolaMilitare,
     if (numeroCorrozzella != null) 'numero_corrozzella': numeroCorrozzella,
     if (ordineLavoro != null) 'ordine_lavoro': ordineLavoro,
+    if (livello != null) 'livello': livello,
+    if (ruolo != null) 'ruolo': ruolo,
     'submitted_by': submittedBy,
   };
 
   DateTime get effectiveDate => dateTo ?? activityDate;
+
+  /// «Linea · Eseguita, Rilasciata», null per le attività senza.
+  String? get amcLabel {
+    final s = [?livello, ?ruolo].join(' · ');
+    return s.isEmpty ? null : s;
+  }
 
   int get daysWorked {
     if (dateFrom != null && dateTo != null) {

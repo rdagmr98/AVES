@@ -125,12 +125,17 @@ void main() {
         await _open(tester, size, scale);
         await tester.tap(find.text('Manutenzione'));
         await shot(tester, 'm1_elicottero');
-        expect(find.text('Domanda 1 di 6'), findsOneWidget);
+        expect(find.text('Domanda 1 di 8'), findsOneWidget);
         await tester.tap(find.text('UH-169D'));
         await shot(tester, 'm2_privilegi');
         await tester.tap(find.text('Delibera al Volo'));
         await tester.tap(find.text('Manutenzione di Linea'));
         await shot(tester, 'm2b_privilegi_scelti');
+        await tester.tap(find.text('Avanti'));
+        await shot(tester, 'm2c_linea_o_base');
+        await tester.tap(find.text('Base'));
+        await shot(tester, 'm2d_ruolo');
+        await tester.tap(find.text('Rilasciata'));
         await tester.tap(find.text('Avanti'));
         await shot(tester, 'm3_singola_o_ordine');
         await tester.tap(find.text('Ordine di lavoro'));
@@ -149,6 +154,7 @@ void main() {
         await tester.tap(find.text('Invia'));
         await shot(tester, 'm9_riepilogo');
         expect(find.text('Ordine di lavoro OL 123/26'), findsNWidgets(2));
+        expect(find.text('Base · Eseguita, Rilasciata'), findsNWidgets(2));
       }, _github);
     });
 

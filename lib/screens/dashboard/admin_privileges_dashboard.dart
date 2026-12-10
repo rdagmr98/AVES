@@ -2813,6 +2813,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
         a.ordineLavoro,
         a.matricolaMilitare,
         a.numeroCorrozzella,
+        a.amcLabel,
         _fmt(a.activityDate),
         _fmt(a.dateFrom),
         _fmt(a.dateTo),
@@ -3163,6 +3164,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
   Widget _activityTile(MaintenanceActivity a) {
     final hasRange = a.dateFrom != null || a.dateTo != null;
     final refs = [
+      ?a.amcLabel,
       if ((a.ordineLavoro ?? '').isNotEmpty) 'OdL ${a.ordineLavoro}',
       if ((a.matricolaMilitare ?? '').isNotEmpty) 'MM ${a.matricolaMilitare}',
       if ((a.numeroCorrozzella ?? '').isNotEmpty)

@@ -59,6 +59,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   bool _maintenanceNeedsLicense = false;
   DateTime _maintenanceDate = DateTime.now();
   bool _maintenanceIsWorkOrder = false;
+  // AMC 66.A.20(b)2: linea o base, ruolo (anche più di uno).
+  String? _maintenanceLevel;
+  Set<String> _maintenanceRoles = {'Eseguita'};
   DateTime? _maintenanceDateFrom;
   DateTime? _maintenanceDateTo;
   final _maintenanceMatricolaCtrl = TextEditingController();
@@ -120,6 +123,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _showMessage('Seleziona almeno un privilegio esercitato.');
       return;
     }
+    if (_maintenanceLevel == null || _maintenanceRoles.isEmpty) {
+      _showMessage('Scegli linea o base e il tuo ruolo.');
+      return;
+    }
     if (_maintenanceIsWorkOrder) {
       if (_maintenanceDateFrom == null || _maintenanceDateTo == null) {
         _showMessage(
@@ -166,6 +173,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
               ordineLavoro: _maintenanceOrdLavCtrl.text.trim().isEmpty
                   ? null
                   : _maintenanceOrdLavCtrl.text.trim(),
+              livello: _maintenanceLevel,
+              ruolo: maintenanceRoles
+                  .where(_maintenanceRoles.contains)
+                  .join(', '),
               submittedBy: user.id,
             ),
           ),
@@ -633,6 +644,68 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                     ),
                   ],
                 ),
+        ),
+        _Step(
+          'Manutenzione di linea o di base?',
+          ready: _maintenanceLevel != null,
+          BigChoices(
+            fill: true,
+            children: [
+              for (final (level, sub, icon) in [
+                (
+                  'Linea',
+                  'prevolo, giornaliera, postvolo, piccoli interventi',
+                  Icons.flight_takeoff_rounded,
+                ),
+                (
+                  'Base',
+                  'ispezioni programmate, lavori in hangar',
+                  Icons.warehouse_outlined,
+                ),
+              ])
+                BigChoice(
+                  label: level,
+                  sub: sub,
+                  icon: icon,
+                  selected: _maintenanceLevel == level,
+                  onTap: () => pick(() => _maintenanceLevel = level),
+                ),
+            ],
+          ),
+        ),
+        _Step(
+          'Che ruolo hai avuto?',
+          ready: _maintenanceRoles.isNotEmpty,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Puoi toccarne più di uno.', style: muted),
+              const SizedBox(height: 12),
+              Expanded(
+                child: BigChoices(
+                  fill: true,
+                  children: [
+                    for (final (role, sub) in [
+                      ('Eseguita', 'il lavoro l\'hai fatto tu'),
+                      ('Supervisionata', 'hai sorvegliato chi lo faceva'),
+                      ('Rilasciata', 'hai firmato la delibera al volo'),
+                    ])
+                      BigChoice(
+                        label: role,
+                        sub: sub,
+                        selected: _maintenanceRoles.contains(role),
+                        onTap: () => setState(() {
+                          _maintenanceRoles = {..._maintenanceRoles};
+                          if (!_maintenanceRoles.remove(role)) {
+                            _maintenanceRoles.add(role);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         _Step(
           'Attività singola o ordine di lavoro?',

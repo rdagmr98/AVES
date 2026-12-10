@@ -17,6 +17,8 @@ import 'hours_field.dart';
 ///
 /// [details] sono le opzioni (privilegi, capacità TOB) dell'elicottero scelto.
 /// [texts]: chiave JSON → (etichetta, valore iniziale).
+/// [choices]: chiave JSON → (etichetta, valore iniziale, opzioni, più di
+/// una): a chip, più scelte salvate separate da ', '.
 Future<Map<String, dynamic>?> showActivityEditDialog(
   BuildContext context, {
   required String title,
@@ -34,6 +36,7 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
   DateTime? from,
   DateTime? to,
   Map<String, (String, String?)> texts = const {},
+  Map<String, (String, String?, List<String>, bool)> choices = const {},
   double? hours,
   bool poligono = false,
   Set<int> poligonoHelicopters = const {},
@@ -55,6 +58,10 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
   final textCtrls = {
     for (final MapEntry(:key, value: (_, initial)) in texts.entries)
       key: TextEditingController(text: initial ?? ''),
+  };
+  final picked = {
+    for (final MapEntry(:key, value: (_, initial, _, _)) in choices.entries)
+      key: {...?initial?.split(', ')},
   };
   String? error;
 
@@ -179,6 +186,11 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
             'description': text(desc),
             for (final MapEntry(:key, :value) in textCtrls.entries)
               key: text(value),
+            for (final MapEntry(:key, value: (_, _, options, _))
+                in choices.entries)
+              key: picked[key]!.isEmpty
+                  ? null
+                  : options.where(picked[key]!.contains).join(', '),
           });
         }
 
@@ -249,6 +261,26 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
                           child: TextField(controller: value),
                         ),
                     ]),
+                  for (final MapEntry(:key, value: (label, _, options, multi))
+                      in choices.entries)
+                    LabeledField(
+                      label: label,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final o in options)
+                            FilterChip(
+                              label: Text(o),
+                              selected: picked[key]!.contains(o),
+                              onSelected: (on) => setD(() {
+                                if (!multi) picked[key]!.clear();
+                                on ? picked[key]!.add(o) : picked[key]!.remove(o);
+                              }),
+                            ),
+                        ],
+                      ),
+                    ),
                   if (error != null)
                     Text(
                       error!,
@@ -317,6 +349,10 @@ Future<bool> editMaintenanceActivity(
       'ordine_lavoro': ('Ordine di lavoro', a.ordineLavoro),
       'matricola_militare': ('Matricola militare', a.matricolaMilitare),
       'numero_corrozzella': ('N. corrozzella', a.numeroCorrozzella),
+    },
+    choices: {
+      'livello': ('Linea o base', a.livello, maintenanceLevels, false),
+      'ruolo': ('Ruolo', a.ruolo, maintenanceRoles, true),
     },
   );
   if (fields == null) return false;
@@ -437,6 +473,10 @@ Future<bool> insertMaintenanceActivity(
       'matricola_militare': ('Matricola militare', null),
       'numero_corrozzella': ('N. corrozzella', null),
     },
+    choices: const {
+      'livello': ('Linea o base', null, maintenanceLevels, false),
+      'ruolo': ('Ruolo', null, maintenanceRoles, true),
+    },
   );
   final heli = f?['helicopter_type_id'] as int?;
   if (f == null || heli == null) return false;
@@ -452,6 +492,8 @@ Future<bool> insertMaintenanceActivity(
       ordineLavoro: f['ordine_lavoro'] as String?,
       matricolaMilitare: f['matricola_militare'] as String?,
       numeroCorrozzella: f['numero_corrozzella'] as String?,
+      livello: f['livello'] as String?,
+      ruolo: f['ruolo'] as String?,
       submittedBy: adminId,
     ),
     adminId,

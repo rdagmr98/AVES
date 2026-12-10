@@ -177,7 +177,7 @@ class _ValidateActivitiesScreenState
             i.userFullName,
             i.helicopterCode,
             i.privilegeName,
-            i.description,
+            [?i.amcLabel, ?i.description].join(' — '),
             i.activityDate,
           ),
           validate: (i) =>
