@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/currency_rules.dart';
+
 enum CurrencyStatusEnum { valid, warning, expired, suspended, noData }
 
 class CurrencyStatus {
@@ -539,12 +541,17 @@ class SeminarActivity {
   String get status => isValidated ? 'validated' : 'pending';
 }
 
+/// Voci del MdQ P4-02: formazione, supporto tecnico, gestione e pianificazione
+/// (AMC 66.A.20(b)2, max 20%); l'ultima è manutenzione.
 const usefulActivityKinds = [
+  'Lezione o valutazione come istruttore',
+  'Corso sulla manutenzione',
   'Studio dei manuali',
+  'Aggiornamento della documentazione',
+  'Pianificazione dei lavori',
   'Ritiro o ispezione di ricambi',
   'Prelievo di PCPA',
-  'Aggiornamento della documentazione',
-  'Controllo degli equipaggiamenti di missione',
+  usefulMaintenanceKind,
 ];
 
 class UsefulActivity {

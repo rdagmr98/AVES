@@ -152,6 +152,20 @@ void main() {
       }, _github);
     });
 
+    testWidgets('$v altro: le 8 voci stanno nello schermo', (tester) async {
+      await http.runWithClient(() async {
+        await _open(tester, size, scale);
+        await tester.tap(find.text('Altro'));
+        await shot(tester, 'a1_cosa');
+        final last = find.text('Controllo degli equipaggiamenti di missione');
+        await tester.ensureVisible(last);
+        await shot(tester, 'a1b_cosa_in_fondo');
+        await tester.tap(last);
+        await shot(tester, 'a2_giorno');
+        expect(find.text('Oggi'), findsOneWidget);
+      }, _github);
+    });
+
     testWidgets('$v volo dall\'ingresso al riepilogo e ritorno', (
       tester,
     ) async {

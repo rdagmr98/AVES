@@ -91,13 +91,17 @@ Map<String, DateTime> seminarExpiries(
 /// 6 mesi = 26 settimane x 3,5 giorni = 91 giornate: conversione della
 /// AER(EP).DT-2019-024 § 5.1.1 (1 settimana = 3,5 giorni, 1 giorno = 6 ore),
 /// scritta per l'esperienza di base e applicata per analogia: va scritta nel
-/// MdQ. ponytail: ogni giornata utile del D-P3-02 vale un giorno intero; per le
-/// frazioni (6 ore = 1 giorno) servirebbero le ore per attività.
+/// MdQ (P4-02). ponytail: ogni giorno con attività vale una giornata intera; per
+/// le frazioni (6 ore = 1 giorno) servirebbero le ore per attività.
 const p66RequiredDays = 91;
 
 /// AMC 66.A.20(b)2: al massimo il 20% della durata da formazione, supporto
 /// tecnico, gestione e pianificazione = attività «Altro» (`useful_acts.json`).
 const p66MaxOtherDays = p66RequiredDays ~/ 5;
+
+/// Attività «Altro» che per il MdQ (P4-02) è un'ispezione: conta come
+/// manutenzione, fuori dal 20%.
+const usefulMaintenanceKind = 'Controllo degli equipaggiamenti di missione';
 
 /// In scadenza da 4 mesi su 6.
 const p66WarningDays = p66RequiredDays * 2 ~/ 3;
@@ -197,7 +201,7 @@ P66Days p66Days(
   for (final a in usefulActs) {
     if (a['user_id'] != userId || a['is_validated'] != true) continue;
     final d = _day(a['activity_date']);
-    add(other, d, d);
+    add(a['activity_kind'] == usefulMaintenanceKind ? maint : other, d, d);
   }
   other.removeAll(maint);
   return P66Days(maint, other, ojt);

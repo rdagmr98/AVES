@@ -47,7 +47,7 @@ class BigChoice extends StatelessWidget {
     children: [
       Text(
         label,
-        maxLines: 2,
+        maxLines: 3,
         overflow: TextOverflow.ellipsis,
         textAlign: center ? TextAlign.center : TextAlign.start,
         style: TextStyle(

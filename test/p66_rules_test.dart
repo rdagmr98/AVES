@@ -34,7 +34,7 @@ void main() {
     );
     expect(d.counted, p66RequiredDays);
     expect(d.met, isTrue);
-    // esce il 02/06/2025 e si scende a 129
+    // esce il 02/06/2025 e si scende a 90
     expect(d.expiry, DateTime(2027, 6, 2));
   });
 
@@ -62,6 +62,26 @@ void main() {
       p66Days('u', [act('2025-06-02', '2025-08-13')], const [], now).met,
       isFalse,
     );
+    // il controllo degli equipaggiamenti è ispezione: fuori dal 20%
+    final e = p66Days(
+      'u',
+      [act('2025-06-02', '2025-08-13')],
+      [
+        for (var i = 0; i < 40; i++)
+          {
+            'user_id': 'u',
+            'is_validated': true,
+            'activity_kind': usefulMaintenanceKind,
+            'activity_date': DateTime(
+              2026,
+              1,
+              1 + i,
+            ).toIso8601String().substring(0, 10),
+          },
+      ],
+      now,
+    );
+    expect(e.counted, 73 + 40);
   });
 
   test('OJT iniziale: 6 mesi non dovuti per 2 anni (GM 66.A.20(b)2)', () {
