@@ -15,13 +15,11 @@ import 'activity_service.dart';
 import 'csl_pdf.dart';
 import 'currency_service.dart';
 import 'gh_db_service.dart';
-import 'p66_service.dart';
 import 'useful_days.dart';
 import 'user_service.dart';
 
 class ReportService {
   final _currencyService = CurrencyService();
-  final _p66Service = P66Service();
   final _userService = UserService();
   final _activityService = ActivityService();
 
@@ -126,47 +124,13 @@ class ReportService {
     );
   }
 
-  Future<void> downloadP66Report() async {
-    final rows = await _p66Service.getAllP66Data();
-    await _downloadPdf(
-      title: 'Report P-66 AVES',
-      headers: const [
-        'Nome',
-        'Cognome',
-        'Tipo Licenza',
-        'N. Licenza',
-        'Mesi su 24 (min. 6)',
-        'Seminari',
-        'Stato P-66',
-        'Dettaglio',
-        'Mesi coperti',
-      ],
-      rows: rows
-          .map(
-            (row) => [
-              row.user.nome,
-              row.user.cognome,
-              row.licenseTypes,
-              row.licenseNumber,
-              '${row.monthCount}',
-              row.seminarStatusText,
-              row.statusText,
-              row.statusReason,
-              row.coveredMonths.join(', '),
-            ],
-          )
-          .toList(growable: false),
-      fileName:
-          'report_p66_${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf',
-    );
-  }
-
   /// Certifying Staff List (Annesso 1 al MdQ): sezioni e layout puri in
   /// `csl_pdf.dart`, gli stessi di `tool/csl.dart`.
   Future<void> downloadPrivilegeMatrix({
     int? orgUnitId,
     List<int>? helicopterTypeIds,
     int? licenseTypeId,
+    bool p66 = false,
   }) async {
     final db = GhDbService();
     final privilegeTypes = await _userService.getPrivilegeTypes()
@@ -189,7 +153,11 @@ class ReportService {
         orgUnitId: orgUnitId,
         helicopterTypeIds: helicopterTypeIds,
         licenseTypeId: licenseTypeId,
+        p66: p66,
+        usefulActs: db.usefulActs,
+        seminars: db.seminars,
       ),
+      p66: p66,
       updatedAt: now,
       regular: await font('Regular'),
       medium: await font('Medium'),

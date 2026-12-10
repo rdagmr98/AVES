@@ -1,50 +1,31 @@
 import '../models/activity_models.dart';
-import '../models/reference_models.dart';
 import '../models/user_models.dart';
 import 'currency_history.dart';
 import 'gh_db_service.dart';
-import 'user_service.dart';
 
 enum P66Status { go, warning, noGo }
 
+/// Stato P-66 di un tecnico: giornate e seminari, regole in `currency_rules.dart`.
 class P66UserData {
   const P66UserData({
-    required this.user,
-    required this.licenseTypes,
-    required this.licenseNumber,
-    required this.monthCount,
+    required this.days,
     required this.status,
-    required this.coveredMonths,
-    required this.validSeminars,
     required this.missingSeminars,
     required this.statusReason,
+    this.expiry,
     this.lastActivityDate,
-    this.lastSeminarDate,
   });
 
-  final UserProfile user;
-  final String licenseTypes;
-  final String licenseNumber;
-  final int monthCount;
+  final P66Days days;
   final P66Status status;
-  final List<String> coveredMonths;
-  final List<String> validSeminars;
   final List<String> missingSeminars;
   final String statusReason;
+
+  /// Primo giorno senza requisito se non si lavora più (null = già NO GO).
+  final DateTime? expiry;
   final DateTime? lastActivityDate;
-  final DateTime? lastSeminarDate;
 
   bool get hasRequiredSeminars => missingSeminars.isEmpty;
-
-  String get seminarStatusText => hasRequiredSeminars
-      ? 'Seminari OK (${validSeminars.join(' + ')})'
-      : 'Seminari mancanti: ${missingSeminars.join(', ')}';
-
-  String get statusText => switch (status) {
-    P66Status.go => 'GO',
-    P66Status.warning => 'WARNING',
-    P66Status.noGo => 'NO GO',
-  };
 
   /// Stato P-66 come currency, per la dashboard privilegi col criterio P-66.
   CurrencyStatus get asCurrency => CurrencyStatus(
@@ -54,177 +35,60 @@ class P66UserData {
       P66Status.noGo => CurrencyStatusEnum.expired,
     },
     lastActivityDate: lastActivityDate,
-    label: 'P-66 — $monthCount/6 mesi negli ultimi 24 · $statusReason',
+    expiryDate: expiry,
+    label:
+        'P-66 — ${days.counted}/$p66RequiredDays giornate negli ultimi 24 mesi · $statusReason',
   );
 }
 
 class P66Service {
   final _db = GhDbService();
-  final _userService = UserService();
 
-  DateTime _cutoff24Months() =>
-      DateTime.now().subtract(const Duration(days: 730));
-
-  DateTime _effectiveDate(Map<String, dynamic> activity) => DateTime.parse(
-    (activity['date_to'] ?? activity['activity_date']) as String,
-  );
-
-  List<SeminarActivity> seminarsInLast24(String userId) {
-    final cutoff = _cutoff24Months();
-    final items =
-        _db.seminars
-            .where(
-              (item) =>
-                  item['user_id'] == userId && item['is_validated'] == true,
-            )
-            .map(SeminarActivity.fromJson)
-            .where((item) => !item.seminarDate.isBefore(cutoff))
-            .toList(growable: false)
-          ..sort((a, b) => b.seminarDate.compareTo(a.seminarDate));
-    return items;
-  }
-
-  Set<String> validSeminarTypesInLast24(String userId) => {
-    for (final s in seminarsInLast24(userId)) ...seminarCovers(s.seminarType),
-  };
-
-  List<String> missingSeminarsInLast24(String userId) {
-    final valid = validSeminarTypesInLast24(userId);
-    return [
-      'NAM',
-      'MHF',
-    ].where((type) => !valid.contains(type)).toList(growable: false);
-  }
-
-  Set<String> _daysFromActivity(
-    Map<String, dynamic> activity,
-    DateTime cutoff,
-  ) {
-    final days = <String>{};
-    final dateTo = _effectiveDate(activity);
-    final dateFromRaw = activity['date_from'] as String?;
-    final dateFrom = dateFromRaw != null
-        ? DateTime.tryParse(dateFromRaw)
-        : null;
-    var cursor = dateFrom ?? dateTo;
-    while (!cursor.isAfter(dateTo)) {
-      if (!cursor.isBefore(cutoff)) {
-        days.add(
-          '${cursor.year}-${cursor.month.toString().padLeft(2, '0')}-${cursor.day.toString().padLeft(2, '0')}',
-        );
-      }
-      cursor = cursor.add(const Duration(days: 1));
-    }
-    return days;
-  }
-
-  int countMonthsInLast24(String userId) => monthsInLast24(userId).length;
-
-  List<String> monthsInLast24(String userId) {
-    final cutoff = _cutoff24Months();
-    final days = <String>{};
-
-    for (final activity in [..._db.maintenanceActs, ..._db.usefulActs].where(
-      (item) => item['user_id'] == userId && item['is_validated'] == true,
-    )) {
-      final effectiveDate = _effectiveDate(activity);
-      if (effectiveDate.isBefore(cutoff)) continue;
-      days.addAll(_daysFromActivity(activity, cutoff));
-    }
-
-    final months = days.map((day) => day.substring(0, 7)).toSet();
-    return months.toList()..sort();
-  }
-
-  DateTime? lastActivityDate(String userId) {
-    final acts = [..._db.maintenanceActs, ..._db.usefulActs]
-        .where(
-          (item) => item['user_id'] == userId && item['is_validated'] == true,
-        )
-        .toList(growable: false);
-    if (acts.isEmpty) {
-      return null;
-    }
-    acts.sort((a, b) => _effectiveDate(b).compareTo(_effectiveDate(a)));
-    return _effectiveDate(acts.first);
-  }
-
-  DateTime? lastSeminarDate(String userId) {
-    final seminars = seminarsInLast24(userId);
-    return seminars.isEmpty ? null : seminars.first.seminarDate;
-  }
-
-  P66Status getP66Status({
-    required int monthCount,
-    required bool hasRequiredSeminars,
-  }) {
-    if (!hasRequiredSeminars) return P66Status.noGo;
-    if (monthCount >= 6) return P66Status.go;
-    if (monthCount >= 4) return P66Status.warning;
-    return P66Status.noGo;
-  }
-
-  String buildStatusReason({
-    required int monthCount,
-    required List<String> missingSeminars,
-  }) {
-    final reasons = <String>[];
-    if (monthCount < 6) {
-      reasons.add('Mesi attività insufficienti ($monthCount/6)');
-    }
-    if (missingSeminars.isNotEmpty) {
-      reasons.add('Seminari mancanti: ${missingSeminars.join(', ')}');
-    }
-    return reasons.isEmpty ? 'Requisiti completi' : reasons.join(' · ');
-  }
-
-  P66UserData forUser(UserProfile user, List<UserLicense> licenses) {
-    final licenseTypes =
-        (licenses.toList()..sort(
-              (a, b) => compareLicenseCode(a.licenseCode, b.licenseCode),
-            ))
-            .map((item) => item.licenseName)
-            .toSet()
-            .toList();
-    final coveredMonths = monthsInLast24(user.id);
-    final monthCount = coveredMonths.length;
-    final validSeminars = validSeminarTypesInLast24(user.id).toList()..sort();
-    final missingSeminars = missingSeminarsInLast24(user.id);
+  P66UserData forUser(UserProfile user) {
+    final now = DateTime.now();
+    final days = p66Days(user.id, _db.maintenanceActs, _db.usefulActs, now);
+    final byType =
+        seminarTypeExpiries(
+          _db.seminars.where((s) => s['user_id'] == user.id),
+        )[user.id] ??
+        const {};
+    final today = DateTime(now.year, now.month, now.day);
+    final missing = [
+      for (final t in const ['NAM', 'MHF'])
+        if (byType[t] == null || byType[t]!.isBefore(today)) t,
+    ];
+    final status =
+        (!days.met && days.counted < p66WarningDays) || missing.isNotEmpty
+        ? P66Status.noGo
+        : days.met
+        ? P66Status.go
+        : P66Status.warning;
+    final reasons = [
+      if (days.ojtInitial case final o? when days.counted < p66RequiredDays)
+        'OJT iniziale del ${o.day}/${o.month}/${o.year}: 6 mesi non ancora '
+            'dovuti (GM 66.A.20(b)2)',
+      if (!days.met)
+        'Giornate utili insufficienti (${days.counted}/$p66RequiredDays)',
+      if (missing.isNotEmpty) 'Seminari mancanti: ${missing.join(', ')}',
+    ];
     return P66UserData(
-      user: user,
-      licenseTypes: licenseTypes.isEmpty ? '-' : licenseTypes.join(', '),
-      licenseNumber: user.numeroLicenza ?? '-',
-      monthCount: monthCount,
-      status: getP66Status(
-        monthCount: monthCount,
-        hasRequiredSeminars: missingSeminars.isEmpty,
+      days: days,
+      status: status,
+      missingSeminars: missing,
+      statusReason: reasons.isEmpty
+          ? 'Requisiti completi'
+          : reasons.join(' · '),
+      expiry: p66Expiry(
+        days,
+        byType.length == 2
+            ? byType.values.reduce((a, b) => a.isBefore(b) ? a : b)
+            : null,
+        now,
       ),
-      coveredMonths: coveredMonths,
-      validSeminars: validSeminars,
-      missingSeminars: missingSeminars,
-      statusReason: buildStatusReason(
-        monthCount: monthCount,
-        missingSeminars: missingSeminars,
-      ),
-      lastActivityDate: lastActivityDate(user.id),
-      lastSeminarDate: lastSeminarDate(user.id),
+      lastActivityDate: () {
+        final all = [...days.maintenance, ...days.other]..sort();
+        return all.isEmpty ? null : all.last;
+      }(),
     );
-  }
-
-  Future<List<P66UserData>> getAllP66Data() async {
-    final rows = <P66UserData>[];
-    final users = await _userService.getAllUsers();
-
-    for (final user in users.where((item) => item.isApprovedMaint)) {
-      final licenses = await _userService.getUserLicenses(user.id);
-      final privileges = await _userService.getUserPrivileges(user.id);
-      if (licenses.isEmpty && privileges.isEmpty) {
-        continue;
-      }
-      rows.add(forUser(user, licenses));
-    }
-
-    rows.sort((a, b) => a.user.sortKey.compareTo(b.user.sortKey));
-    return rows;
   }
 }

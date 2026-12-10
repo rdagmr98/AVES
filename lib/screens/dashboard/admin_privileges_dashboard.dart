@@ -17,6 +17,7 @@ import '../../services/currency_service.dart';
 import '../../services/p66_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/report_service.dart';
+import '../../services/timbro.dart';
 import '../../services/user_service.dart';
 import '../../widgets/account_menu_button.dart';
 import '../../widgets/activity_edit_dialog.dart';
@@ -65,6 +66,8 @@ class _AdminPrivilegesDashboardState
   final List<String> _statusChipFilters = [];
   final List<int> _helicopterTypeIds = [];
   final List<int> _privilegeTypeIds = [];
+  // Timbro: categoria del timbro ('C', 'B', 'A', `stampKind`) o '-' = senza.
+  final List<String> _stampFilters = [];
   bool _andMode = false;
   bool _onlyTi = false;
   bool _onlyEtp = false;
@@ -72,7 +75,7 @@ class _AdminPrivilegesDashboardState
   // Elicotteri su cui si calcola GO / NO GO; null = tutti.
   Set<int>? _goHeliIds;
   // Criterio currency: false = MdQ (privilegio, ultima attività + 6 mesi),
-  // true = P-66 (6 mesi di attività negli ultimi 24 + NAM e MHF).
+  // true = P-66 66.A.20(b)2 (130 giornate utili in 24 mesi + NAM e MHF).
   // ponytail: preferenza per dispositivo, nel profilo se servisse ovunque.
   bool _p66 = false;
   static const _p66PrefsKey = 'currency_criterion_p66';
@@ -140,6 +143,7 @@ class _AdminPrivilegesDashboardState
       _statusChipFilters.length +
       _helicopterTypeIds.length +
       _privilegeTypeIds.length +
+      _stampFilters.length +
       (_onlyTi ? 1 : 0) +
       (_onlyEtp ? 1 : 0);
 
@@ -150,6 +154,7 @@ class _AdminPrivilegesDashboardState
       _statusChipFilters.clear();
       _helicopterTypeIds.clear();
       _privilegeTypeIds.clear();
+      _stampFilters.clear();
       _onlyTi = false;
       _onlyEtp = false;
       _search = '';
@@ -329,7 +334,9 @@ class _AdminPrivilegesDashboardState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Certifying Staff List'),
+          title: Text(
+            'Certifying Staff List · criterio ${_p66 ? 'P-66' : 'MdQ'}',
+          ),
           content: SizedBox(
             width: desk ?? double.maxFinite,
             child: Column(
@@ -428,6 +435,7 @@ class _AdminPrivilegesDashboardState
       licenseTypeId: _licenseTypeChipIds.length == 1
           ? _licenseTypeChipIds.first
           : null,
+      p66: _p66,
     );
   }
 
@@ -463,7 +471,7 @@ class _AdminPrivilegesDashboardState
 
       final perPrivilegeCurrency = await _currencyService
           .getPerPrivilegeCurrency(user.id, helicopterTypeIds: scope);
-      final p66 = _p66Service.forUser(user, licenses);
+      final p66 = _p66Service.forUser(user);
 
       rows.add(
         _MaintenanceUserRow(
@@ -545,7 +553,8 @@ class _AdminPrivilegesDashboardState
       final matchesSearch =
           search.isEmpty ||
           row.user.fullName.toLowerCase().contains(search) ||
-          (row.user.numeroLicenza ?? '').toLowerCase().contains(search);
+          (row.user.numeroLicenza ?? '').toLowerCase().contains(search) ||
+          row.user.timbri.any((n) => stampLabel(n).contains(search));
 
       final rowStatusKey = (row.status.isExpired || row.status.isSuspended)
           ? 'expired'
@@ -578,8 +587,17 @@ class _AdminPrivilegesDashboardState
 
       final matchesQualifications =
           (!_onlyTi || row.user.isTi) && (!_onlyEtp || row.user.isEtp);
+      final stamps = row.user.timbri;
+      final matchesStamp =
+          _stampFilters.isEmpty ||
+          (stamps.isEmpty
+              ? _stampFilters.contains('-')
+              : stamps.any((n) => _stampFilters.contains(stampKind(n).$1)));
 
-      return matchesSearch && matchesFilters && matchesQualifications;
+      return matchesSearch &&
+          matchesFilters &&
+          matchesQualifications &&
+          matchesStamp;
     }).toList();
   }
 
@@ -852,13 +870,13 @@ class _AdminPrivilegesDashboardState
         title: noSeminar
             ? 'Seminario NAM / MHF mancante negli ultimi 24 mesi'
             : warn
-            ? '4 o 5 mesi di attività negli ultimi 24'
-            : 'Meno di 4 mesi di attività negli ultimi 24',
+            ? 'Da $p66WarningDays a ${p66RequiredDays - 1} giornate utili negli ultimi 24 mesi'
+            : 'Meno di $p66WarningDays giornate utili negli ultimi 24 mesi',
         icon: noSeminar ? Icons.school_outlined : Icons.calendar_month_outlined,
         color: color,
         severity: row.status.isWarning ? 1 : 0,
         detail: p66.statusReason,
-        badge: '${p66.monthCount}/6 mesi',
+        badge: '${p66.days.counted}/$p66RequiredDays gg',
         badgeColor: color,
       );
     }
@@ -1370,14 +1388,6 @@ class _AdminPrivilegesDashboardState
               },
             ),
             ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Report P-66'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _reportService.downloadP66Report();
-              },
-            ),
-            ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Impostazioni'),
               onTap: () {
@@ -1769,7 +1779,8 @@ class _AdminPrivilegesDashboardState
               ),
               FilterPill(
                 label: 'P-66',
-                tooltip: '6 mesi di attività negli ultimi 24, NAM e MHF validi',
+                tooltip:
+                    '6 mesi ($p66RequiredDays giornate utili) negli ultimi 24, NAM e MHF validi',
                 selected: _p66,
                 onTap: () => _setP66(true),
               ),
@@ -2052,7 +2063,7 @@ class _AdminPrivilegesDashboardState
             TextField(
               controller: _searchCtrl,
               decoration: const InputDecoration(
-                hintText: 'Cerca nome o licenza',
+                hintText: 'Cerca nome, licenza o timbro',
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -2137,6 +2148,23 @@ class _AdminPrivilegesDashboardState
               ],
             ),
             FilterSection(
+              title: 'Timbro',
+              children: [
+                for (final (key, label, tip) in const [
+                  ('C', 'C', 'Esagono, 001-099'),
+                  ('B', 'B', 'Cerchio, 100-899'),
+                  ('A', 'A', 'Quadrato, 900-999'),
+                  ('-', 'Senza timbro', 'Nessun timbro assegnato'),
+                ])
+                  FilterPill(
+                    label: label,
+                    tooltip: tip,
+                    selected: _stampFilters.contains(key),
+                    onTap: () => _toggleFilterValue(_stampFilters, key),
+                  ),
+              ],
+            ),
+            FilterSection(
               title: 'Qualifiche istruttori',
               children: [
                 FilterPill(
@@ -2184,12 +2212,6 @@ class _AdminPrivilegesDashboardState
               label: 'Registro D-P3-02',
               icon: Icons.assignment_outlined,
               onTap: _printRegister,
-            ),
-            const SizedBox(height: 8),
-            _NavButton(
-              label: 'Report P-66',
-              icon: Icons.picture_as_pdf_outlined,
-              onTap: _reportService.downloadP66Report,
             ),
             const SizedBox(height: 8),
             _NavButton(
@@ -3069,18 +3091,21 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
           ),
         if (_row.p66 case final p?) ...[
           const SizedBox(height: 16),
-          _sectionTitle('P-66 · ${p.monthCount}/6 mesi negli ultimi 24'),
+          _sectionTitle(
+            'P-66 · ${p.days.counted}/$p66RequiredDays giornate utili negli '
+            'ultimi 24 mesi',
+          ),
           Text(p.statusReason),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              if (p.coveredMonths.isEmpty)
-                const Chip(label: Text('Nessun mese con attività')),
-              for (final m in p.coveredMonths)
+              if (p.days.perMonth.isEmpty)
+                const Chip(label: Text('Nessuna giornata utile')),
+              for (final MapEntry(key: m, value: n) in p.days.perMonth.entries)
                 Chip(
-                  label: Text('${m.substring(5)}/${m.substring(0, 4)}'),
+                  label: Text('${m.substring(5)}/${m.substring(0, 4)} · $n gg'),
                   visualDensity: VisualDensity.compact,
                 ),
             ],

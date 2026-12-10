@@ -43,6 +43,9 @@ typedef CslSection = (String title, List<CslRow> rows);
 /// l'Annesso 1 del MdQ: Ufficiali Tecnici (licenza C), poi le U.O. in ordine,
 /// in fondo chi non ha U.O. Righe = persona × elicottero × categoria con
 /// almeno un privilegio GO (currency come `CurrencyService.getPerPrivilegeCurrency`).
+/// Con [p66] il GO è quello della AER(EP).P-66 66.A.20(b)2 (`p66Days`): la
+/// persona ha i 6 mesi in 2 anni e NAM e MHF, il privilegio ha esperienza sul
+/// tipo e la categoria nella finestra; scadenza = quella della persona.
 /// Pura: la usano `ReportService` e `tool/csl.dart`, così i PDF coincidono.
 List<CslSection> buildCslSections({
   required Map<String, dynamic> reference,
@@ -55,7 +58,13 @@ List<CslSection> buildCslSections({
   int? orgUnitId,
   List<int>? helicopterTypeIds,
   int? licenseTypeId,
+  bool p66 = false,
+  List<Map<String, dynamic>> usefulActs = const [],
+  List<Map<String, dynamic>> seminars = const [],
 }) {
+  final semExpiry = p66
+      ? seminarExpiries(seminars)
+      : const <String, DateTime>{};
   Map<int, Map<String, dynamic>> byId(String key) => {
     for (final r in reference[key] as List? ?? const [])
       (r as Map<String, dynamic>)['id'] as int: r,
@@ -110,7 +119,27 @@ List<CslSection> buildCslSections({
         .toList();
     // Scadenza dei privilegi GO (assenti = NO GO), come _computeStatus.
     final goExpiry = <Map<String, dynamic>, DateTime>{};
+    final p66Until = p66
+        ? p66Expiry(
+            p66Days(user.id, maintenanceActs, usefulActs, now),
+            semExpiry[user.id],
+            now,
+          )
+        : null;
     for (final p in privs) {
+      if (p66) {
+        if (p66Until != null &&
+            p66TypeExperience(
+              maintenanceActs,
+              user.id,
+              p['helicopter_type_id'],
+              p['license_type_id'],
+              now,
+            )) {
+          goExpiry[p] = p66Until;
+        }
+        continue;
+      }
       final last = lastValidatedMaintenance(
         maintenanceActs,
         user.id,
@@ -259,6 +288,7 @@ pw.Document buildCslPdf({
   // ponytail: solo per la versione timbri del MdQ (tool/csl.dart --timbri);
   // diventa fisso quando la modifica dei timbri entra in vigore.
   bool timbri = false,
+  bool p66 = false,
 }) {
   final theme = pw.ThemeData.withFont(base: regular, bold: bold);
   final pdf = pw.Document(title: 'Certifying Staff List', theme: theme);
@@ -291,8 +321,8 @@ pw.Document buildCslPdf({
                 'e privilegio (procedura P4-04). Aggiornata al $date: ogni '
                 'variazione passa da un modulo C-P4-01. Le categorie sono '
                 'quelle della Licenza di Manutentore Aeronautico Militare '
-                '(AER(EP).P-66). La scadenza è la prima scadenza della '
-                'currency manutentiva.'
+                '(AER(EP).P-66). '
+                '${p66 ? 'Currency secondo AER(EP).P-66 66.A.20(b)2: 6 mesi di esperienza (130 giornate utili) negli ultimi 2 anni, sul tipo e nella categoria, con seminari NAM e MHF validi; la scadenza è quella del requisito.' : 'La scadenza è la prima scadenza della currency manutentiva.'}'
                 '${timbri ? ' Timbro: numero di autorizzazione e forma della categoria (procedura P4-04).' : ''}',
                 style: const pw.TextStyle(fontSize: 10, color: _ink),
               ),
@@ -664,28 +694,76 @@ pw.Widget _table(
   );
 }
 
-/// Forma (contorno, come il timbro vero) e numero di ogni timbro della riga.
-pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
-  String svg(StampShape s) {
-    const w = 0.9, r = 5 - w / 2;
-    String poly(int n, double start) {
-      final q = s == StampShape.square ? r * math.sqrt2 : r;
-      return [
-        for (var i = 0; i < n; i++)
-          '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
-              '${5 - q * math.sin(start + i * 2 * math.pi / n)}',
-      ].join(' ');
-    }
-
-    final shape = switch (s) {
-      StampShape.circle => '<circle cx="5" cy="5" r="$r"',
-      StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
-      StampShape.square => '<polygon points="${poly(4, math.pi / 4)}"',
-    };
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
-        '$shape fill="none" stroke="#1F2937" stroke-width="$w"/></svg>';
+/// Contorno del timbro (forma della categoria) in un quadrato 10 x 10.
+String _stampSvg(StampShape s, {double w = 0.9, String color = '#1F2937'}) {
+  final r = 5 - w / 2;
+  String poly(int n, double start) {
+    final q = s == StampShape.square ? r * math.sqrt2 : r;
+    return [
+      for (var i = 0; i < n; i++)
+        '${5 + q * math.cos(start + i * 2 * math.pi / n)},'
+            '${5 - q * math.sin(start + i * 2 * math.pi / n)}',
+    ].join(' ');
   }
 
+  final shape = switch (s) {
+    StampShape.circle => '<circle cx="5" cy="5" r="$r"',
+    StampShape.hexagon => '<polygon points="${poly(6, 0)}"',
+    StampShape.square => '<polygon points="${poly(4, math.pi / 4)}"',
+  };
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+      '$shape fill="none" stroke="$color" stroke-width="$w"/></svg>';
+}
+
+/// Timbro disegnato come l'impronta vera (`StampMark` nell'app): forma,
+/// «CAAE» e numero, inchiostro blu del MdQ.
+pw.Widget _stampMark(int n, pw.Font bold, {double size = 40}) {
+  const ink = PdfColor.fromInt(0xFF1A3A8F);
+  final k = size / 10;
+  final shape = stampKind(n).$2;
+  final hex = shape == StampShape.hexagon;
+  // Roboto: altezza delle maiuscole circa 0,71 del corpo.
+  pw.Widget line(String s, double cap, double width, double spacing) =>
+      pw.SizedBox(
+        width: width * k,
+        child: pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          child: pw.Text(
+            s,
+            style: pw.TextStyle(
+              font: bold,
+              fontSize: cap * k / 0.71,
+              letterSpacing: spacing * k,
+              color: ink,
+            ),
+          ),
+        ),
+      );
+  return pw.SizedBox(
+    width: size,
+    height: size,
+    child: pw.Stack(
+      alignment: pw.Alignment.center,
+      children: [
+        pw.SvgImage(
+          svg: _stampSvg(shape, w: 0.45, color: '#1A3A8F'),
+          width: size,
+          height: size,
+        ),
+        pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            line('CAAE', hex ? 1.25 : 1.35, hex ? 4.6 : 5.6, 0.22),
+            line(stampLabel(n), hex ? 2.9 : 3.4, hex ? 5.6 : 7.2, 0.10),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Forma (contorno, come il timbro vero) e numero di ogni timbro della riga.
+pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 2),
     child: pw.Column(
@@ -694,7 +772,7 @@ pw.Widget _stampCell(List<int> stamps, pw.Font medium) {
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
-              pw.SvgImage(svg: svg(stampKind(n).$2), width: 9, height: 9),
+              pw.SvgImage(svg: _stampSvg(stampKind(n).$2), width: 9, height: 9),
               pw.SizedBox(width: 3),
               pw.Text(
                 stampLabel(n),
@@ -853,7 +931,12 @@ pw.Document buildStampRegisterPdf({
             for (final e in rows)
               pw.TableRow(
                 children: [
-                  _stampCell([e['numero'] as int], medium),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.all(3),
+                    child: pw.Center(
+                      child: _stampMark(e['numero'] as int, bold),
+                    ),
+                  ),
                   cell(nameOf(e['user_id'] as String)),
                   cell(e['dal'] == null ? 'da consegnare' : d(e['dal'])),
                   pw.SizedBox(height: 34),
