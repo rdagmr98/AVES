@@ -46,7 +46,13 @@ class P66Service {
 
   P66UserData forUser(UserProfile user) {
     final now = DateTime.now();
-    final days = p66Days(user.id, _db.maintenanceActs, _db.usefulActs, now);
+    final days = p66Days(
+      user.id,
+      _db.maintenanceActs,
+      _db.usefulActs,
+      now,
+      seminars: _db.seminars,
+    );
     final byType =
         seminarTypeExpiries(
           _db.seminars.where((s) => s['user_id'] == user.id),

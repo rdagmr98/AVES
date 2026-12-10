@@ -82,6 +82,20 @@ void main() {
       now,
     );
     expect(e.counted, 73 + 40);
+    // seminari NAM/MHF = formazione: nel 20%, una giornata già di manutenzione
+    // non conta due volte
+    final s = p66Days(
+      'u',
+      [act('2025-06-02', '2025-08-13')],
+      const [],
+      now,
+      seminars: [
+        for (final d in ['2026-03-02', '2026-03-03', '2025-06-02'])
+          {'user_id': 'u', 'is_validated': true, 'seminar_date': d},
+        {'user_id': 'u', 'is_validated': false, 'seminar_date': '2026-03-04'},
+      ],
+    );
+    expect(s.counted, 73 + 2);
   });
 
   test('OJT iniziale: 6 mesi non dovuti per 2 anni (GM 66.A.20(b)2)', () {
@@ -141,6 +155,7 @@ void main() {
     );
     final row = sections.single.$2.single;
     expect(row.helicopter, isNot(contains('212')));
-    expect(row.expiry, DateTime(2027, 6, 2));
+    // 91 giornate + il seminario: scende sotto soglia quando esce il 03/06/2025
+    expect(row.expiry, DateTime(2027, 6, 3));
   });
 }

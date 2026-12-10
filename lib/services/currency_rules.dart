@@ -171,13 +171,15 @@ class P66Days {
 }
 
 /// Giornate P-66 di [userId] fino a [now]: un giorno per ogni giorno delle
-/// attività su più giorni, come il registro D-P3-02.
+/// attività su più giorni. I seminari NAM/MHF sono formazione da allievo:
+/// vanno nel 20% (MdQ P4-02).
 P66Days p66Days(
   String userId,
   Iterable<Map<String, dynamic>> maintenanceActs,
   Iterable<Map<String, dynamic>> usefulActs,
-  DateTime now,
-) {
+  DateTime now, {
+  Iterable<Map<String, dynamic>> seminars = const [],
+}) {
   final from = p66From(now), to = DateTime(now.year, now.month, now.day);
   final maint = <DateTime>{}, other = <DateTime>{};
   DateTime? ojt;
@@ -202,6 +204,17 @@ P66Days p66Days(
     if (a['user_id'] != userId || a['is_validated'] != true) continue;
     final d = _day(a['activity_date']);
     add(a['activity_kind'] == usefulMaintenanceKind ? maint : other, d, d);
+  }
+  for (final s in seminars) {
+    final d = DateTime.tryParse(s['seminar_date'] as String? ?? '');
+    if (s['user_id'] != userId || s['is_validated'] != true || d == null) {
+      continue;
+    }
+    add(
+      other,
+      DateTime(d.year, d.month, d.day),
+      DateTime(d.year, d.month, d.day),
+    );
   }
   other.removeAll(maint);
   return P66Days(maint, other, ojt);

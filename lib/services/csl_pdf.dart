@@ -121,7 +121,13 @@ List<CslSection> buildCslSections({
     final goExpiry = <Map<String, dynamic>, DateTime>{};
     final p66Until = p66
         ? p66Expiry(
-            p66Days(user.id, maintenanceActs, usefulActs, now),
+            p66Days(
+              user.id,
+              maintenanceActs,
+              usefulActs,
+              now,
+              seminars: seminars,
+            ),
             semExpiry[user.id],
             now,
           )
