@@ -60,6 +60,9 @@ class _AdminPrivilegesDashboardState
   int _activePtaCount = 0;
   int _pendingAcksCount = 0;
   List<_MaintenanceUserRow> _rows = [];
+  // Utenti con licenze solo su macchine fuori da «Elicotteri da mostrare»:
+  // esclusi da conteggi e azioni, compaiono solo filtrando per licenza.
+  List<_MaintenanceUserRow> _otherRows = [];
   String _search = '';
   final List<int> _orgUnitChipIds = [];
   final List<int> _licenseTypeChipIds = [];
@@ -456,16 +459,19 @@ class _AdminPrivilegesDashboardState
       onlyPending: true,
     );
     final rows = <_MaintenanceUserRow>[];
+    final others = <_MaintenanceUserRow>[];
     final scope = _goHeliIds;
 
     for (final user in users.where((item) => item.isApprovedMaint)) {
-      final licenses = (await _userService.getUserLicenses(user.id))
+      final allLicenses = await _userService.getUserLicenses(user.id);
+      final licenses = allLicenses
           .where((l) => scope == null || scope.contains(l.helicopterTypeId))
           .toList();
       final privileges = (await _userService.getUserPrivileges(user.id))
           .where((p) => scope == null || scope.contains(p.helicopterTypeId))
           .toList();
-      if (licenses.isEmpty && privileges.isEmpty) {
+      final inScope = licenses.isNotEmpty || privileges.isNotEmpty;
+      if (!inScope && allLicenses.isEmpty) {
         continue;
       }
       final status = await _currencyService.getMaintenanceCurrency(
@@ -480,10 +486,11 @@ class _AdminPrivilegesDashboardState
           .getPerPrivilegeCurrency(user.id, helicopterTypeIds: scope);
       final p66 = _p66Service.forUser(user);
 
-      rows.add(
+      (inScope ? rows : others).add(
         _MaintenanceUserRow(
           user: user,
           licenses: licenses,
+          allLicenses: allLicenses,
           privileges: privileges,
           // La PTA non vista ferma in entrambi i criteri.
           status: _p66 && !status.isSuspended ? p66.asCurrency : status,
@@ -505,6 +512,7 @@ class _AdminPrivilegesDashboardState
       _activePtaCount = _ptaService.getActivePta().length;
       _pendingAcksCount = _ptaService.getPendingAcknowledgments().length;
       _rows = rows;
+      _otherRows = others;
       _loading = false;
     });
   }
@@ -555,7 +563,10 @@ class _AdminPrivilegesDashboardState
   }
 
   List<_MaintenanceUserRow> _filteredRows() {
-    return _rows.where((row) {
+    return [
+      ..._rows,
+      if (_licenseTypeChipIds.isNotEmpty) ..._otherRows,
+    ].where((row) {
       final search = _search.trim().toLowerCase();
       final matchesSearch =
           search.isEmpty ||
@@ -570,7 +581,8 @@ class _AdminPrivilegesDashboardState
           ? 'valid'
           : 'all';
 
-      final licenseTypes = row.licenses
+      // Categoria su qualunque macchina, anche fuori dagli elicotteri mostrati.
+      final licenseTypes = row.allLicenses
           .map((item) => item.licenseTypeId)
           .toSet();
       // AND tra le voci; dentro una voce: unità e stato sono valori unici
@@ -585,7 +597,13 @@ class _AdminPrivilegesDashboardState
             licenseTypes.contains,
           ) &&
           matchPairs<int, int>(
-            row.privileges.map((p) => (p.helicopterTypeId, p.privilegeTypeId)),
+            [
+              for (final p in row.privileges)
+                (p.helicopterTypeId, p.privilegeTypeId),
+              // ponytail: -1 = macchina solo su licenza (UC-228, VC-180A...),
+              // vale finché non si sceglie un privilegio.
+              for (final l in row.allLicenses) (l.helicopterTypeId, -1),
+            ],
             _helicopterTypeIds,
             _privilegeTypeIds,
             all: _andMode,
@@ -659,7 +677,10 @@ class _AdminPrivilegesDashboardState
         initialRow: row,
         reload: () async {
           await _loadData();
-          return _rows.where((r) => r.user.id == row.user.id).firstOrNull;
+          return [
+            ..._rows,
+            ..._otherRows,
+          ].where((r) => r.user.id == row.user.id).firstOrNull;
         },
         onEmail: (r) => _launchMaintenanceEmail([r]),
         privilegeTypes: ref.read(authProvider).privilegeTypes,
@@ -2133,7 +2154,7 @@ class _AdminPrivilegesDashboardState
               ],
             ),
             FilterSection(
-              title: 'Elicotteri',
+              title: 'Macchine',
               children: [
                 for (final heli in auth.helicopterTypes)
                   if (_goHeliIds?.contains(heli.id) ?? true)
@@ -2265,6 +2286,7 @@ class _MaintenanceUserRow {
   const _MaintenanceUserRow({
     required this.user,
     required this.licenses,
+    required this.allLicenses,
     required this.privileges,
     required this.status,
     required this.lastActivityDate,
@@ -2274,6 +2296,8 @@ class _MaintenanceUserRow {
 
   final UserProfile user;
   final List<UserLicense> licenses;
+  // Anche fuori da «Elicotteri da mostrare»: per il filtro Licenza.
+  final List<UserLicense> allLicenses;
   final List<UserPrivilege> privileges;
   final CurrencyStatus status;
   final DateTime? lastActivityDate;
