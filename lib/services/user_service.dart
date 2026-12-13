@@ -648,7 +648,7 @@ class UserService {
   );
 
   String _heliCode(int id) =>
-      _findReference('helicopterTypes', id)?['code'] as String? ?? '';
+      _findReference('helicopterTypes', id)?['name'] as String? ?? '';
 
   Future<void> _closePrivilegeRequest(
     PrivilegeRequest request,
@@ -917,8 +917,8 @@ class UserService {
         )
         .toList();
     rows.sort(
-      (a, b) => a.helicopterCode != b.helicopterCode
-          ? a.helicopterCode.compareTo(b.helicopterCode)
+      (a, b) => a.helicopterMds != b.helicopterMds
+          ? a.helicopterMds.compareTo(b.helicopterMds)
           : compareLicenseCode(a.licenseCode, b.licenseCode),
     );
     return rows;
@@ -964,7 +964,7 @@ class UserService {
     rows.sort(
       (a, b) => a.sortOrder != b.sortOrder
           ? a.sortOrder.compareTo(b.sortOrder)
-          : a.helicopterCode.compareTo(b.helicopterCode),
+          : a.helicopterMds.compareTo(b.helicopterMds),
     );
     return rows;
   }
@@ -1025,8 +1025,8 @@ class UserService {
         )
         .toList();
     rows.sort(
-      (a, b) => ('${a.crewType}|${a.helicopterCode}').compareTo(
-        '${b.crewType}|${b.helicopterCode}',
+      (a, b) => ('${a.crewType}|${a.helicopterMds}').compareTo(
+        '${b.crewType}|${b.helicopterMds}',
       ),
     );
     return rows;
@@ -1066,8 +1066,8 @@ class UserService {
         )
         .toList();
     rows.sort(
-      (a, b) => ('${a.helicopterCode}|${a.capabilityCode}').compareTo(
-        '${b.helicopterCode}|${b.capabilityCode}',
+      (a, b) => ('${a.helicopterMds}|${a.capabilityCode}').compareTo(
+        '${b.helicopterMds}|${b.capabilityCode}',
       ),
     );
     return rows;
@@ -1176,7 +1176,7 @@ class UserService {
     final helicopter = _findReference('helicopterTypes', helicopterTypeId);
     final privilege = _findReference('privilegeTypes', privilegeTypeId);
     final helicopterLabel =
-        helicopter?['code'] as String? ?? helicopter?['name'] as String? ?? '-';
+        helicopter?['name'] as String? ?? helicopter?['code'] as String? ?? '-';
     final privilegeLabel = [
       privilege?['name'] as String? ?? 'privilegio',
       ?_findReference('licenseTypes', licenseTypeId)?['code'] as String?,

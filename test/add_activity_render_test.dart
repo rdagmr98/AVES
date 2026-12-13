@@ -1,4 +1,5 @@
 import 'package:aves_currency/constants/app_constants.dart';
+import 'package:aves_currency/models/reference_models.dart';
 import 'package:aves_currency/models/user_models.dart';
 import 'package:aves_currency/providers/auth_provider.dart';
 import 'package:aves_currency/screens/activities/add_activity_screen.dart';
@@ -28,6 +29,12 @@ class _FakeAuth extends AuthProvider {
     updatedAt: _now,
   );
   @override
+  List<HelicopterType> get helicopterTypes => const [
+    HelicopterType(id: 1, code: 'AB206', name: 'RH-206C'),
+    HelicopterType(id: 3, code: 'UH169B', name: 'UH-169B'),
+    HelicopterType(id: 4, code: 'UH169D', name: 'UH-169D'),
+  ];
+  @override
   List<UserCrewAssignment> get crewAssignments => [
     for (final (id, code, name) in [
       (3, 'UH169B', 'UH-169B'),
@@ -37,7 +44,7 @@ class _FakeAuth extends AuthProvider {
         userId: 'u1',
         helicopterTypeId: id,
         crewType: 'T',
-        helicopterCode: code,
+        helicopterMds: code,
         helicopterName: name,
       ),
   ];
@@ -50,7 +57,7 @@ class _FakeAuth extends AuthProvider {
       userId: 'u1',
       helicopterTypeId: 1,
       privilegeTypeId: 1,
-      helicopterCode: 'AB206',
+      helicopterMds: 'AB206',
       helicopterName: 'AB 206',
       privilegeName: 'Delibera al Volo',
     ),
@@ -67,7 +74,7 @@ class _FakeAuth extends AuthProvider {
         userId: 'u1',
         helicopterTypeId: 4,
         privilegeTypeId: id,
-        helicopterCode: 'UH169D',
+        helicopterMds: 'UH169D',
         helicopterName: 'UH-169D',
         privilegeName: name,
       ),

@@ -49,7 +49,7 @@ List<UsefulDayRow> usefulDayRows(
     // privilegeName = "Privilegio · Categoria" (categoria facoltativa).
     final parts = a.privilegeName.split(' · ');
     final qualification = [
-      a.helicopterCode,
+      a.helicopterMds,
       if (parts.length > 1) parts[1],
     ].where((s) => s.isNotEmpty).join(' ');
     final desc = a.description?.trim() ?? '';
@@ -76,7 +76,7 @@ List<UsefulDayRow> usefulDayRows(
     final day = d(a.activityDate);
     if (day.isBefore(start) || day.isAfter(end)) continue;
     final row = rowFor(day, a.userId, a.userFullName, a.userLicenza);
-    if (a.helicopterCode.isNotEmpty) row.qualifications.add(a.helicopterCode);
+    if (a.helicopterMds.isNotEmpty) row.qualifications.add(a.helicopterMds);
     final desc = a.description?.trim() ?? '';
     final task = desc.isNotEmpty ? '${a.activityKind}: $desc' : a.activityKind;
     if (task.isNotEmpty) row.tasks.add(task);

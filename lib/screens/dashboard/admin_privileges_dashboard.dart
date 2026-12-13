@@ -224,7 +224,7 @@ class _AdminPrivilegesDashboardState
     if (ids == null) return 'Tutti';
     return helicopterTypes
         .where((h) => ids.contains(h.id))
-        .map((h) => h.code)
+        .map((h) => h.name)
         .join(', ');
   }
 
@@ -277,7 +277,7 @@ class _AdminPrivilegesDashboardState
                           (heli) => CheckboxListTile(
                             dense: true,
                             title: Text(
-                              heli.code,
+                              heli.name,
                               overflow: TextOverflow.ellipsis,
                             ),
                             value: selected.contains(heli.id),
@@ -381,7 +381,7 @@ class _AdminPrivilegesDashboardState
                         .map(
                           (heli) => CheckboxListTile(
                             dense: true,
-                            title: Text(heli.code),
+                            title: Text(heli.name),
                             value: selectedHeliIds.contains(heli.id),
                             onChanged: (checked) => setDialogState(() {
                               if (checked == true) {
@@ -759,7 +759,7 @@ class _AdminPrivilegesDashboardState
                             DataRow(
                               cells: [
                                 user(r),
-                                DataCell(Text(ps.helicopterCode)),
+                                DataCell(Text(ps.helicopterMds)),
                                 cell(ps.privilegeName, 220),
                                 DataCell(
                                   Text(
@@ -863,7 +863,7 @@ class _AdminPrivilegesDashboardState
       if (list.isEmpty) return '';
       final head = list
           .take(2)
-          .map((p) => '${p.helicopterCode} · ${p.privilegeName}')
+          .map((p) => '${p.helicopterMds} · ${p.privilegeName}')
           .join('  •  ');
       final extra = list.length > 2 ? ' (+${list.length - 2} $suffix)' : '';
       return '$head$extra';
@@ -2159,8 +2159,7 @@ class _AdminPrivilegesDashboardState
                 for (final heli in auth.helicopterTypes)
                   if (_goHeliIds?.contains(heli.id) ?? true)
                     FilterPill(
-                      label: heli.code,
-                      tooltip: heli.name,
+                      label: heli.name,
                       selected: _helicopterTypeIds.contains(heli.id),
                       onTap: () => _toggleFilterId(_helicopterTypeIds, heli.id),
                     ),
@@ -2348,7 +2347,7 @@ Future<bool> _revokePrivilege(
   final ok = await confirmAction(
     context,
     'Togli privilegio',
-    'Togliere il privilegio ${ps.privilegeName} su ${ps.helicopterCode} a ${user.fullName}? Resta nello storico currency; l\'utente torna GO se era l\'unico privilegio scaduto.',
+    'Togliere il privilegio ${ps.privilegeName} su ${ps.helicopterMds} a ${user.fullName}? Resta nello storico currency; l\'utente torna GO se era l\'unico privilegio scaduto.',
     'Togli',
   );
   if (!ok) return false;
@@ -2458,7 +2457,7 @@ Future<bool> _registerOjt(
               for (final h in helisFor(type))
                 DropdownMenuItem(
                   value: h.id,
-                  child: Text(h.code, overflow: TextOverflow.ellipsis),
+                  child: Text(h.name, overflow: TextOverflow.ellipsis),
                 ),
             ],
             onChanged: heliId != null
@@ -2831,7 +2830,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
       }
       if (q.isEmpty) return true;
       return [
-        a.helicopterCode,
+        a.helicopterMds,
         a.privilegeName,
         a.description,
         a.ordineLavoro,
@@ -2867,7 +2866,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
   Future<void> _deleteActivity(MaintenanceActivity a) async {
     final ok = await _confirm(
       'Elimina attività',
-      'Eliminare l\'attività del ${_fmt(a.effectiveDate)} su ${a.helicopterCode} (${a.privilegeName})? La currency verrà ricalcolata.',
+      'Eliminare l\'attività del ${_fmt(a.effectiveDate)} su ${a.helicopterMds} (${a.privilegeName})? La currency verrà ricalcolata.',
       'Elimina',
     );
     if (!ok) return;
@@ -2976,8 +2975,8 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
         .where((l) => l.helicopterTypeId == heliId)
         .toList();
     final heliCode = privileges.isNotEmpty
-        ? privileges.first.helicopterCode
-        : licenses.first.helicopterCode;
+        ? privileges.first.helicopterMds
+        : licenses.first.helicopterMds;
     final cat = licenses.isNotEmpty
         ? '  ·  Cat. ${licenses.map((l) => l.licenseCode).join(' / ')}'
         : '';
@@ -3215,7 +3214,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
                 children: [
                   Text(
                     [
-                      a.helicopterCode,
+                      a.helicopterMds,
                       a.privilegeName,
                       if ((a.activityType ?? '').isNotEmpty) a.activityType,
                     ].join('  ·  '),
@@ -3267,7 +3266,7 @@ class _ServiceRecordDialogState extends ConsumerState<_ServiceRecordDialog> {
   Widget _buildActivities({required bool scrollable}) {
     final items = _filtered;
     final heliOptions = <int, String>{
-      for (final a in _acts) a.helicopterTypeId: a.helicopterCode,
+      for (final a in _acts) a.helicopterTypeId: a.helicopterMds,
     };
     final privOptions = <int, String>{
       for (final a in _acts)

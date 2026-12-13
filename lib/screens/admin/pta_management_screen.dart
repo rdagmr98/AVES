@@ -75,7 +75,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
               PtaRecord(
                 id: existing.id,
                 helicopterTypeId: helicopterTypeId,
-                helicopterCode: existing.helicopterCode,
+                helicopterMds: existing.helicopterMds,
                 number: number,
                 title: title,
                 issueDate: issueDate,
@@ -274,7 +274,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
                 DataRow(
                   cells: [
                     DataCell(Text(pta.number)),
-                    DataCell(Text(pta.helicopterCode)),
+                    DataCell(Text(pta.helicopterMds)),
                     DataCell(
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 560),
@@ -321,9 +321,9 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
                   ? Colors.grey
                   : AppColors.currencyExpired,
               child: Text(
-                pta.helicopterCode.length > 3
-                    ? pta.helicopterCode.substring(0, 3)
-                    : pta.helicopterCode,
+                pta.helicopterMds.length > 3
+                    ? pta.helicopterMds.substring(0, 3)
+                    : pta.helicopterMds,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -332,7 +332,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
               ),
             ),
             title: Text(
-              '${pta.number} — ${pta.helicopterCode}',
+              '${pta.number} — ${pta.helicopterMds}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: Text(
@@ -361,7 +361,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
     if (desktopWidth(context) != null) {
       String ptaOf(int id) {
         final p = _allPta.where((p) => p.id == id).firstOrNull;
-        return p == null ? '?' : '${p.number} — ${p.helicopterCode}';
+        return p == null ? '?' : '${p.number} — ${p.helicopterMds}';
       }
 
       return SingleChildScrollView(
@@ -427,7 +427,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
           orElse: () => PtaRecord(
             id: entry.key,
             helicopterTypeId: 0,
-            helicopterCode: '?',
+            helicopterMds: '?',
             number: '?',
             title: 'PTA sconosciuta',
             issueDate: DateTime.now(),
@@ -441,7 +441,7 @@ class _PtaManagementScreenState extends ConsumerState<PtaManagementScreen>
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'PTA ${ptaRecord.number} — ${ptaRecord.helicopterCode}',
+                'PTA ${ptaRecord.number} — ${ptaRecord.helicopterMds}',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: AppColors.secondary,
                   fontWeight: FontWeight.bold,
@@ -586,7 +586,7 @@ class _CreatePtaDialogState extends ConsumerState<_CreatePtaDialog> {
                         in ref
                             .read(authProvider)
                             .visibleHelicopters(keep: _helicopterTypeId))
-                      DropdownMenuItem(value: h.id, child: Text(h.code)),
+                      DropdownMenuItem(value: h.id, child: Text(h.name)),
                   ],
                   onChanged: (v) => setState(() => _helicopterTypeId = v),
                   validator: (v) => v == null ? 'Obbligatorio' : null,

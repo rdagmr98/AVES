@@ -1243,7 +1243,7 @@ class _UserDetailPageState extends ConsumerState<_UserDetailPage> {
         auth.privilegeTypes.where((p) => p.id == id).firstOrNull?.name ??
         '#$id';
     final heli =
-        auth.helicopterTypes.where((h) => h.id == heliId).firstOrNull?.code ??
+        auth.helicopterTypes.where((h) => h.id == heliId).firstOrNull?.name ??
         '?';
     final types = {...plan};
     var date = DateTime.now();

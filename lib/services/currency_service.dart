@@ -113,7 +113,7 @@ class CurrencyService {
         expiryDate: target.status.expiryDate,
         daysUntilExpiry: target.status.daysUntilExpiry,
         label:
-            'Currency Manutentiva — ${target.helicopterCode} · ${target.privilegeName} scaduto',
+            'Currency Manutentiva — ${target.helicopterMds} · ${target.privilegeName} scaduto',
       );
     }
 
@@ -128,7 +128,7 @@ class CurrencyService {
         expiryDate: target.status.expiryDate,
         daysUntilExpiry: target.status.daysUntilExpiry,
         label:
-            'Currency Manutentiva — ${target.helicopterCode} · ${target.privilegeName} in scadenza',
+            'Currency Manutentiva — ${target.helicopterMds} · ${target.privilegeName} in scadenza',
       );
     }
 
@@ -411,7 +411,7 @@ class CurrencyService {
     final periodDays = (await getMaintenanceCriteria())?.periodDays ?? 180;
     final now = DateTime.now();
     String label(Object? h, Object? p, [Object? l]) => [
-      _findReference('helicopterTypes', h)?['code'] ?? '?',
+      _findReference('helicopterTypes', h)?['name'] ?? '?',
       _findReference('privilegeTypes', p)?['name'] ?? '?',
       ?_findReference('licenseTypes', l)?['code'],
     ].join(' · ');
@@ -538,7 +538,7 @@ class CurrencyService {
   Future<List<CurrencyEvent>> getFlightCurrencyHistory(String userId) async {
     final now = DateTime.now();
     String heli(Object? h) =>
-        '${_findReference('helicopterTypes', h)?['code'] ?? '?'}';
+        '${_findReference('helicopterTypes', h)?['name'] ?? '?'}';
     String cap(Object? c) => '${_findCapability(c as int?)?['name'] ?? '?'}';
     DateTime day(Map<String, dynamic> a) {
       final d = DateTime.parse(a['activity_date'] as String);
@@ -811,7 +811,7 @@ class CurrencyService {
       result.add(
         PrivilegeCurrencyStatus(
           helicopterTypeId: helicopterTypeId,
-          helicopterCode: heli['code'] as String? ?? '?',
+          helicopterMds: heli['name'] as String? ?? '?',
           privilegeTypeId: privilegeTypeId,
           licenseTypeId: licenseTypeId,
           privilegeName: name,
@@ -819,15 +819,15 @@ class CurrencyService {
             lastDate: lastDate,
             periodDays: periodDays,
             months: true,
-            label: '${heli['code']} · $name',
+            label: '${heli['name']} · $name',
           ),
         ),
       );
     }
 
     result.sort(
-      (a, b) => ('${a.helicopterCode}|${a.privilegeName}').compareTo(
-        '${b.helicopterCode}|${b.privilegeName}',
+      (a, b) => ('${a.helicopterMds}|${a.privilegeName}').compareTo(
+        '${b.helicopterMds}|${b.privilegeName}',
       ),
     );
     return result;
@@ -1148,11 +1148,11 @@ class CurrencyService {
 
       final isExpired = privilege.status.isExpired;
       final userMessage = isExpired
-          ? 'Il privilegio ${privilege.privilegeName} su ${privilege.helicopterCode} è scaduto.'
-          : 'Il privilegio ${privilege.privilegeName} su ${privilege.helicopterCode} è in scadenza.';
+          ? 'Il privilegio ${privilege.privilegeName} su ${privilege.helicopterMds} è scaduto.'
+          : 'Il privilegio ${privilege.privilegeName} su ${privilege.helicopterMds} è in scadenza.';
       final adminMessage = isExpired
-          ? 'Utente $userFullName: privilegio ${privilege.privilegeName} su ${privilege.helicopterCode} scaduto.'
-          : 'Utente $userFullName: privilegio ${privilege.privilegeName} su ${privilege.helicopterCode} in scadenza.';
+          ? 'Utente $userFullName: privilegio ${privilege.privilegeName} su ${privilege.helicopterMds} scaduto.'
+          : 'Utente $userFullName: privilegio ${privilege.privilegeName} su ${privilege.helicopterMds} in scadenza.';
       final metadata = {
         'userId': userId,
         'privilegeTypeId': privilege.privilegeTypeId,
@@ -1162,7 +1162,7 @@ class CurrencyService {
       await _upsertNotification(
         userId,
         isExpired ? 'PRIVILEGE_EXPIRED' : 'PRIVILEGE_EXPIRING',
-        '${privilege.helicopterCode} · ${privilege.privilegeName} · ${isExpired ? 'scaduto' : 'in scadenza'}',
+        '${privilege.helicopterMds} · ${privilege.privilegeName} · ${isExpired ? 'scaduto' : 'in scadenza'}',
         message: userMessage,
         metadata: metadata,
         expiry: privilege.status.expiryDate,

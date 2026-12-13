@@ -94,7 +94,7 @@ Future<bool> registerFlightCourse(
               for (final h in helis)
                 DropdownMenuItem(
                   value: h.id,
-                  child: Text(h.code, overflow: TextOverflow.ellipsis),
+                  child: Text(h.name, overflow: TextOverflow.ellipsis),
                 ),
             ],
             onChanged: heliId != null ? null : (v) => heli = v,

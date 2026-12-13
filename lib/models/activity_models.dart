@@ -81,7 +81,7 @@ class CurrencyStatus {
 
 class PrivilegeCurrencyStatus {
   final int helicopterTypeId;
-  final String helicopterCode;
+  final String helicopterMds;
   final int privilegeTypeId;
   // Categoria della riga privilegio (null = tutte); il nome la riporta già.
   final int? licenseTypeId;
@@ -90,7 +90,7 @@ class PrivilegeCurrencyStatus {
 
   const PrivilegeCurrencyStatus({
     required this.helicopterTypeId,
-    required this.helicopterCode,
+    required this.helicopterMds,
     required this.privilegeTypeId,
     this.licenseTypeId,
     required this.privilegeName,
@@ -193,7 +193,7 @@ class MaintenanceActivity {
   final DateTime? createdAt;
 
   // Joined
-  final String helicopterCode;
+  final String helicopterMds;
   final String privilegeName;
   final String userFullName;
   final String userLicenza;
@@ -219,7 +219,7 @@ class MaintenanceActivity {
     this.validatedAt,
     this.submittedBy,
     this.createdAt,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.privilegeName = '',
     this.userFullName = '',
     this.userLicenza = '',
@@ -256,8 +256,8 @@ class MaintenanceActivity {
     createdAt: j['created_at'] != null
         ? DateTime.parse(j['created_at'] as String)
         : null,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     privilegeName: [
       (j['privilege_types'] as Map<String, dynamic>?)?['name'] as String? ?? '',
@@ -328,7 +328,7 @@ class FlightActivity {
   final String? submittedBy;
   final DateTime? createdAt;
 
-  final String helicopterCode;
+  final String helicopterMds;
   final String userFullName;
   final String userLicenza;
 
@@ -346,7 +346,7 @@ class FlightActivity {
     this.validatedAt,
     this.submittedBy,
     this.createdAt,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.userFullName = '',
     this.userLicenza = '',
   });
@@ -369,8 +369,8 @@ class FlightActivity {
     createdAt: j['created_at'] != null
         ? DateTime.parse(j['created_at'] as String)
         : null,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
@@ -419,7 +419,7 @@ class TobActivity {
   final String? submittedBy;
   final DateTime? createdAt;
 
-  final String helicopterCode;
+  final String helicopterMds;
   final String capabilityName;
   final String userFullName;
   final String userLicenza;
@@ -438,7 +438,7 @@ class TobActivity {
     this.validatedAt,
     this.submittedBy,
     this.createdAt,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.capabilityName = '',
     this.userFullName = '',
     this.userLicenza = '',
@@ -462,8 +462,8 @@ class TobActivity {
     createdAt: j['created_at'] != null
         ? DateTime.parse(j['created_at'] as String)
         : null,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     capabilityName:
         (j['tob_capabilities'] as Map<String, dynamic>?)?['name'] as String? ??
@@ -587,7 +587,7 @@ class UsefulActivity {
   final DateTime? createdAt;
 
   // Joined
-  final String helicopterCode;
+  final String helicopterMds;
   final String userFullName;
   final String userLicenza;
 
@@ -603,7 +603,7 @@ class UsefulActivity {
     this.validatedAt,
     this.submittedBy,
     this.createdAt,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.userFullName = '',
     this.userLicenza = '',
   });
@@ -624,8 +624,8 @@ class UsefulActivity {
     createdAt: j['created_at'] != null
         ? DateTime.parse(j['created_at'] as String)
         : null,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     userFullName: () {
       final u = j['user_profiles'] as Map<String, dynamic>?;
@@ -696,7 +696,7 @@ class NotificationModel {
 class PtaRecord {
   final int? id;
   final int helicopterTypeId;
-  final String helicopterCode;
+  final String helicopterMds;
   final String number;
   final String title;
   final DateTime issueDate;
@@ -707,7 +707,7 @@ class PtaRecord {
   const PtaRecord({
     this.id,
     required this.helicopterTypeId,
-    required this.helicopterCode,
+    required this.helicopterMds,
     required this.number,
     required this.title,
     required this.issueDate,
@@ -719,7 +719,7 @@ class PtaRecord {
   factory PtaRecord.fromJson(Map<String, dynamic> j) => PtaRecord(
     id: j['id'] as int?,
     helicopterTypeId: j['helicopter_type_id'] as int,
-    helicopterCode: j['helicopter_code'] as String? ?? '',
+    helicopterMds: j['helicopter_code'] as String? ?? '',
     number: j['number'] as String,
     title: j['title'] as String,
     issueDate: DateTime.parse(j['issue_date'] as String),
@@ -731,7 +731,7 @@ class PtaRecord {
   Map<String, dynamic> toJson() => {
     if (id != null) 'id': id,
     'helicopter_type_id': helicopterTypeId,
-    'helicopter_code': helicopterCode,
+    'helicopter_code': helicopterMds,
     'number': number,
     'title': title,
     'issue_date': issueDate.toIso8601String().split('T').first,

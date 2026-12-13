@@ -47,8 +47,8 @@ class ActivityService {
 
   String _helicopterLabel(int? helicopterTypeId) {
     final ref = _findReference('helicopterTypes', helicopterTypeId);
-    return ref?['code'] as String? ??
-        ref?['name'] as String? ??
+    return ref?['name'] as String? ??
+        ref?['code'] as String? ??
         (helicopterTypeId?.toString() ?? 'elicottero');
   }
 

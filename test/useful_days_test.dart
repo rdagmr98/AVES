@@ -20,7 +20,7 @@ MaintenanceActivity act(
   description: desc,
   ordineLavoro: ol,
   isValidated: validated,
-  helicopterCode: 'AB206',
+  helicopterMds: 'AB206',
   privilegeName: 'Manutenzione T/M · B1.3',
   userFullName: user,
 );
@@ -101,7 +101,7 @@ void main() {
             activityKind: 'Studio dei manuali',
             activityDate: d(2026, 4, 5),
             helicopterTypeId: 2,
-            helicopterCode: 'UH205',
+            helicopterMds: 'UH205',
             description: 'cap. 62',
             isValidated: true,
             userFullName: 'ROSSI',

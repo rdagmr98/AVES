@@ -67,7 +67,7 @@ class _PtaScreenState extends ConsumerState<PtaScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'PTA ${pta.number} — ${pta.helicopterCode}',
+              'PTA ${pta.number} — ${pta.helicopterMds}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -291,9 +291,9 @@ class _PtaCard extends StatelessWidget {
                       : AppColors.currencyValid,
                   radius: 20,
                   child: Text(
-                    pta.helicopterCode.length > 3
-                        ? pta.helicopterCode.substring(0, 3)
-                        : pta.helicopterCode,
+                    pta.helicopterMds.length > 3
+                        ? pta.helicopterMds.substring(0, 3)
+                        : pta.helicopterMds,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
@@ -314,7 +314,7 @@ class _PtaCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        pta.helicopterCode,
+                        pta.helicopterMds,
                         style: const TextStyle(color: AppColors.textSecondary),
                       ),
                     ],

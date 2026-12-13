@@ -17,7 +17,7 @@ class PtaService {
     return candidate;
   }
 
-  String _helicopterCode(int helicopterTypeId) {
+  String _helicopterMds(int helicopterTypeId) {
     final types = List<Map<String, dynamic>>.from(
       (_db.referenceData['helicopterTypes'] as List<dynamic>? ?? const []),
     );
@@ -25,7 +25,7 @@ class PtaService {
       (t) => t['id'] == helicopterTypeId,
       orElse: () => <String, dynamic>{},
     );
-    return match['code'] as String? ?? helicopterTypeId.toString();
+    return match['name'] as String? ?? helicopterTypeId.toString();
   }
 
   // ── PTA CRUD ─────────────────────────────────────────────────────────────
@@ -51,7 +51,7 @@ class PtaService {
     final record = PtaRecord(
       id: id,
       helicopterTypeId: helicopterTypeId,
-      helicopterCode: _helicopterCode(helicopterTypeId),
+      helicopterMds: _helicopterMds(helicopterTypeId),
       number: number,
       title: title,
       issueDate: issueDate,
@@ -75,7 +75,7 @@ class PtaService {
     list[index] = {
       ...list[index],
       ...record.toJson(),
-      'helicopter_code': _helicopterCode(record.helicopterTypeId),
+      'helicopter_code': _helicopterMds(record.helicopterTypeId),
     };
     await _db.savePta(list);
   }
@@ -96,7 +96,7 @@ class PtaService {
           userId: userId,
           type: 'PTA_CLOSED',
           message:
-              'PTA ${record.number} su ${record.helicopterCode} chiusa. La sospensione manutentiva non è più attiva.',
+              'PTA ${record.number} su ${record.helicopterMds} chiusa. La sospensione manutentiva non è più attiva.',
           metadata: null,
         ),
       ),
@@ -183,7 +183,7 @@ class PtaService {
       orElse: () => PtaRecord(
         id: ptaId,
         helicopterTypeId: 0,
-        helicopterCode: '?',
+        helicopterMds: '?',
         number: 'PTA',
         title: '',
         issueDate: DateTime.now(),
@@ -194,7 +194,7 @@ class PtaService {
     await _notifications.notifyMaintenanceAdmins(
       type: 'PTA_ACK_PENDING',
       message:
-          'Presa visione PTA da validare: $userFullName (${userLicenza.isNotEmpty ? userLicenza : userId}) · ${pta.number} · ${pta.helicopterCode}.',
+          'Presa visione PTA da validare: $userFullName (${userLicenza.isNotEmpty ? userLicenza : userId}) · ${pta.number} · ${pta.helicopterMds}.',
       dedupeUnread: true,
     );
     await _autoCloseIfAllAcknowledged(ptaId);
@@ -218,7 +218,7 @@ class PtaService {
       orElse: () => PtaRecord(
         id: acknowledgment.ptaId,
         helicopterTypeId: 0,
-        helicopterCode: '?',
+        helicopterMds: '?',
         number: 'PTA',
         title: '',
         issueDate: DateTime.now(),
@@ -230,7 +230,7 @@ class PtaService {
       userId: acknowledgment.userId,
       type: 'PTA_ACK_VALIDATED',
       message:
-          'Presa visione PTA validata: ${pta.number} · ${pta.helicopterCode}. I privilegi manutentivi tornano utilizzabili.',
+          'Presa visione PTA validata: ${pta.number} · ${pta.helicopterMds}. I privilegi manutentivi tornano utilizzabili.',
       dedupeUnread: true,
     );
     await _autoCloseIfAllAcknowledged(acknowledgment.ptaId);
@@ -284,7 +284,7 @@ class PtaService {
       orElse: () => PtaRecord(
         id: ptaId,
         helicopterTypeId: 0,
-        helicopterCode: '?',
+        helicopterMds: '?',
         number: 'PTA',
         title: '',
         issueDate: DateTime.now(),
@@ -319,7 +319,7 @@ class PtaService {
           userId: uid,
           type: 'PTA_ISSUED',
           message:
-              'Nuova PTA ${pta.number} su ${pta.helicopterCode}: "${pta.title}". Currency manutentiva sospesa fino a presa visione validata.',
+              'Nuova PTA ${pta.number} su ${pta.helicopterMds}: "${pta.title}". Currency manutentiva sospesa fino a presa visione validata.',
           metadata: null,
         ),
       ),

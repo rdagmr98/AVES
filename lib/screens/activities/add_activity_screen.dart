@@ -450,7 +450,6 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         if (l.helicopterTypeId == _maintenanceHelicopterId)
           _HelicopterOption(
             id: l.licenseTypeId,
-            code: l.licenseCode,
             name: l.licenseCode,
           ),
     ];
@@ -494,20 +493,20 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     )) {
       _tobCapabilityId = null;
     }
+    // miniature sul codice interno, il testo è la designazione MDS
+    final heliCodes = {for (final h in auth.helicopterTypes) h.id: h.code};
     final usefulHelicopters = <int, _HelicopterOption>{
       for (final l in auth.licenses)
         l.helicopterTypeId: _HelicopterOption(
           id: l.helicopterTypeId,
-          code: l.helicopterCode,
           name: l.helicopterName,
         ),
       for (final p in auth.privileges)
         p.helicopterTypeId: _HelicopterOption(
           id: p.helicopterTypeId,
-          code: p.helicopterCode,
           name: p.helicopterName,
         ),
-    }.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+    }.values.toList()..sort((a, b) => a.name.compareTo(b.name));
     if (!usefulHelicopters.any((h) => h.id == _usefulHelicopterId)) {
       _usefulHelicopterId = null;
     }
@@ -540,7 +539,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         for (final o in options)
           BigChoice(
             label: o.name,
-            image: images ? helicopterImage(o.code) : null,
+            image: images ? helicopterImage(heliCodes[o.id] ?? '') : null,
             selected: o.id == selected,
             onTap: () => pick(() => set(o.id)),
           ),
@@ -1385,11 +1384,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     for (final privilege in privileges) {
       map[privilege.helicopterTypeId] = _HelicopterOption(
         id: privilege.helicopterTypeId,
-        code: privilege.helicopterCode,
         name: privilege.helicopterName,
       );
     }
-    return map.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+    return map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   }
 
   List<_HelicopterOption> _uniqueCrewHelicopters(
@@ -1399,11 +1397,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     for (final assignment in assignments) {
       map[assignment.helicopterTypeId] = _HelicopterOption(
         id: assignment.helicopterTypeId,
-        code: assignment.helicopterCode,
         name: assignment.helicopterName,
       );
     }
-    return map.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+    return map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   }
 }
 
@@ -1431,11 +1428,9 @@ class _Step {
 class _HelicopterOption {
   const _HelicopterOption({
     required this.id,
-    required this.code,
     required this.name,
   });
 
   final int id;
-  final String code;
   final String name;
 }

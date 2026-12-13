@@ -1043,7 +1043,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         >{};
     for (final lic in auth.licenses) {
       byHeli[lic.helicopterTypeId] = (
-        code: lic.helicopterCode,
+        code: lic.helicopterMds,
         license: lic,
         privs: <UserPrivilege>[],
       );
@@ -1053,7 +1053,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         byHeli[priv.helicopterTypeId]!.privs.add(priv);
       } else {
         byHeli[priv.helicopterTypeId] = (
-          code: priv.helicopterCode,
+          code: priv.helicopterMds,
           license: null,
           privs: [priv],
         );
@@ -1425,7 +1425,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               children: [
                                 for (final item in auth.crewAssignments)
                                   _AssignmentTile(
-                                    title: item.helicopterCode,
+                                    title: item.helicopterMds,
                                     badge: item.crewType == 'TOB'
                                         ? 'TOB · Fascia ${item.fascia ?? '-'}'
                                         : item.crewType,

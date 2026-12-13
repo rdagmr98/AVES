@@ -175,7 +175,7 @@ class _ValidateActivitiesScreenState
           detailLabel: 'Privilegio',
           row: (i) => (
             i.userFullName,
-            i.helicopterCode,
+            i.helicopterMds,
             i.privilegeName,
             [?i.amcLabel, ?i.description].join(' — '),
             i.activityDate,
@@ -204,7 +204,7 @@ class _ValidateActivitiesScreenState
           detailLabel: 'Attività',
           row: (i) => (
             i.userFullName,
-            i.helicopterCode,
+            i.helicopterMds,
             i.activityKind,
             i.description,
             i.activityDate,
@@ -237,7 +237,7 @@ class _ValidateActivitiesScreenState
           detailLabel: 'Ore',
           row: (i) => (
             i.userFullName,
-            i.helicopterCode,
+            i.helicopterMds,
             '${formatHours(i.flightHours)} h',
             i.description,
             i.activityDate,
@@ -253,7 +253,7 @@ class _ValidateActivitiesScreenState
           detailLabel: 'Capacità',
           row: (i) => (
             i.userFullName,
-            i.helicopterCode,
+            i.helicopterMds,
             '${i.capabilityName} · ${formatHours(i.flightHours)} h',
             i.description,
             i.activityDate,
@@ -272,7 +272,7 @@ class _ValidateActivitiesScreenState
           .helicopterTypes
           .where((h) => h.id == id)
           .firstOrNull
-          ?.code ??
+          ?.name ??
       '';
 
   String _privName(int id) =>

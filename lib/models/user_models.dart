@@ -223,7 +223,7 @@ class UserLicense {
   final bool active;
 
   // Joined
-  final String helicopterCode;
+  final String helicopterMds;
   final String helicopterName;
   final String licenseCode;
   final String licenseName;
@@ -236,7 +236,7 @@ class UserLicense {
     this.licenseNumber,
     this.expiryDate,
     this.active = true,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.helicopterName = '',
     this.licenseCode = '',
     this.licenseName = '',
@@ -254,8 +254,8 @@ class UserLicense {
         ? DateTime.parse(j['expiry_date'] as String)
         : null,
     active: j['active'] as bool? ?? true,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     helicopterName:
         (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
@@ -286,7 +286,7 @@ class UserPrivilege {
   final DateTime? expiryDate;
   final bool active;
 
-  final String helicopterCode;
+  final String helicopterMds;
   final String helicopterName;
   final String privilegeCode;
   final String privilegeName;
@@ -301,7 +301,7 @@ class UserPrivilege {
     this.licenseTypeId,
     this.expiryDate,
     this.active = true,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.helicopterName = '',
     this.privilegeCode = '',
     this.privilegeName = '',
@@ -323,8 +323,8 @@ class UserPrivilege {
         ? DateTime.parse(j['expiry_date'] as String)
         : null,
     active: j['active'] as bool? ?? true,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     helicopterName:
         (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
@@ -361,7 +361,7 @@ class UserCrewAssignment {
   final String? fascia; // 'A', 'B', 'C'
   final bool active;
 
-  final String helicopterCode;
+  final String helicopterMds;
   final String helicopterName;
 
   const UserCrewAssignment({
@@ -371,7 +371,7 @@ class UserCrewAssignment {
     required this.crewType,
     this.fascia,
     this.active = true,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.helicopterName = '',
   });
 
@@ -384,8 +384,8 @@ class UserCrewAssignment {
     crewType: j['crew_type'] as String,
     fascia: j['tob_grade'] as String?,
     active: j['active'] as bool? ?? true,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     helicopterName:
         (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
@@ -408,7 +408,7 @@ class UserTobCapability {
   final DateTime? expiryDate;
   final bool active;
 
-  final String helicopterCode;
+  final String helicopterMds;
   final String capabilityCode;
   final String capabilityName;
 
@@ -419,7 +419,7 @@ class UserTobCapability {
     required this.tobCapabilityId,
     this.expiryDate,
     this.active = true,
-    this.helicopterCode = '',
+    this.helicopterMds = '',
     this.capabilityCode = '',
     this.capabilityName = '',
   });
@@ -435,8 +435,8 @@ class UserTobCapability {
         ? DateTime.parse(j['expiry_date'] as String)
         : null,
     active: j['active'] as bool? ?? true,
-    helicopterCode:
-        (j['helicopter_types'] as Map<String, dynamic>?)?['code'] as String? ??
+    helicopterMds:
+        (j['helicopter_types'] as Map<String, dynamic>?)?['name'] as String? ??
         '',
     capabilityCode:
         (j['tob_capabilities'] as Map<String, dynamic>?)?['code'] as String? ??

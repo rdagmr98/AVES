@@ -61,7 +61,7 @@ class ReportService {
           user.orgUnitName,
           qualifications,
           assignment.crewType,
-          assignment.helicopterCode,
+          assignment.helicopterMds,
           assignment.fascia ?? '-',
           requisito,
           _formatDate(status?.lastActivityDate),

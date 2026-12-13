@@ -76,7 +76,7 @@ Future<List<SentActivity>> loadSentActivities(
             0,
             a.id!,
             a.activityDate,
-            '${a.helicopterCode} · ${a.privilegeName}',
+            '${a.helicopterMds} · ${a.privilegeName}',
             [
               a.dateFrom != null && a.dateTo != null
                   ? 'Dal ${short.format(a.dateFrom!)} al ${short.format(a.dateTo!)}'
@@ -100,7 +100,7 @@ Future<List<SentActivity>> loadSentActivities(
             1,
             a.id!,
             a.activityDate,
-            '${a.helicopterCode} · ${describeHours(a.flightHours)}',
+            '${a.helicopterMds} · ${describeHours(a.flightHours)}',
             [
               df.format(a.activityDate),
               if (a.isPoligono) 'Poligono',
@@ -117,7 +117,7 @@ Future<List<SentActivity>> loadSentActivities(
             2,
             a.id!,
             a.activityDate,
-            '${a.helicopterCode} · ${describeHours(a.flightHours)}',
+            '${a.helicopterMds} · ${describeHours(a.flightHours)}',
             [
               df.format(a.activityDate),
               text(a.capabilityName) ?? 'Volo base TOB',
@@ -150,7 +150,7 @@ Future<List<SentActivity>> loadSentActivities(
             a.activityKind,
             [
               df.format(a.activityDate),
-              if (text(a.helicopterCode) != null) a.helicopterCode,
+              if (text(a.helicopterMds) != null) a.helicopterMds,
               ?text(a.description),
             ],
             a.isValidated,

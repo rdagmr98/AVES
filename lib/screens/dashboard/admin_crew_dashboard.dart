@@ -404,14 +404,14 @@ class _AdminCrewDashboardState extends ConsumerState<AdminCrewDashboard> {
             row.tobStatuses['${cap.helicopterTypeId}:${cap.tobCapabilityId}'];
         if (st == null) continue;
         if (st.isExpired) {
-          expiredCaps.add('${cap.helicopterCode} · ${cap.capabilityName}');
+          expiredCaps.add('${cap.helicopterMds} · ${cap.capabilityName}');
           if (worstCapExpiry == null ||
               (st.expiryDate != null &&
                   st.expiryDate!.isBefore(worstCapExpiry))) {
             worstCapExpiry = st.expiryDate;
           }
         } else if (st.isWarning) {
-          warningCaps.add('${cap.helicopterCode} · ${cap.capabilityName}');
+          warningCaps.add('${cap.helicopterMds} · ${cap.capabilityName}');
           if (nearestCapWarn == null ||
               (st.expiryDate != null &&
                   st.expiryDate!.isBefore(nearestCapWarn))) {
@@ -1125,8 +1125,7 @@ class _AdminCrewDashboardState extends ConsumerState<AdminCrewDashboard> {
               children: [
                 for (final heli in auth.helicopterTypes)
                   FilterPill(
-                    label: heli.code,
-                    tooltip: heli.name,
+                    label: heli.name,
                     selected: _helicopterTypeIds.contains(heli.id),
                     onTap: () => _toggleIntFilter(_helicopterTypeIds, heli.id),
                   ),
@@ -1797,7 +1796,7 @@ class _CrewRecordDialog extends StatelessWidget {
   Widget _heliCard(int heliId) {
     final roles = row.assignments.where((a) => a.helicopterTypeId == heliId);
     final caps = row.tobCapabilities.where((c) => c.helicopterTypeId == heliId);
-    final code = roles.firstOrNull?.helicopterCode ?? caps.first.helicopterCode;
+    final code = roles.firstOrNull?.helicopterMds ?? caps.first.helicopterMds;
     bool has(String t) => roles.any((a) => a.crewType == t);
     final fascia = roles
         .where((a) => a.crewType == 'TOB')
@@ -1963,7 +1962,7 @@ class _CrewRecordDialog extends StatelessWidget {
                     date: a.activityDate,
                     title:
                         [
-                          a.helicopterCode,
+                          a.helicopterMds,
                           a.isPoligono ? 'Volo poligono' : 'Volo',
                           ?a.activityType,
                         ].join('  ·  ') +
@@ -1982,7 +1981,7 @@ class _CrewRecordDialog extends StatelessWidget {
                     date: a.activityDate,
                     title:
                         [
-                          a.helicopterCode,
+                          a.helicopterMds,
                           'TOB ${a.tobCapabilityId == null ? 'volo base' : a.capabilityName}',
                           ?a.activityType,
                         ].join('  ·  ') +

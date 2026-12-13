@@ -321,9 +321,9 @@ Future<bool> editMaintenanceActivity(
     date: a.activityDate,
     description: a.description,
     helicopters: {
-      for (final l in licenses) l.helicopterTypeId: l.helicopterCode,
-      for (final p in privileges) p.helicopterTypeId: p.helicopterCode,
-      a.helicopterTypeId: a.helicopterCode,
+      for (final l in licenses) l.helicopterTypeId: l.helicopterMds,
+      for (final p in privileges) p.helicopterTypeId: p.helicopterMds,
+      a.helicopterTypeId: a.helicopterMds,
     },
     helicopterId: a.helicopterTypeId,
     detailLabel: 'Privilegio',
@@ -378,8 +378,8 @@ Future<bool> editFlightActivity(
     description: a.description,
     helicopters: {
       for (final c in crew)
-        if (c.crewType != 'TOB') c.helicopterTypeId: c.helicopterCode,
-      a.helicopterTypeId: a.helicopterCode,
+        if (c.crewType != 'TOB') c.helicopterTypeId: c.helicopterMds,
+      a.helicopterTypeId: a.helicopterMds,
     },
     helicopterId: a.helicopterTypeId,
     hours: a.flightHours,
@@ -415,8 +415,8 @@ Future<bool> editTobActivity(
     description: a.description,
     helicopters: {
       for (final c in crew)
-        if (c.crewType == 'TOB') c.helicopterTypeId: c.helicopterCode,
-      a.helicopterTypeId: a.helicopterCode,
+        if (c.crewType == 'TOB') c.helicopterTypeId: c.helicopterMds,
+      a.helicopterTypeId: a.helicopterMds,
     },
     helicopterId: a.helicopterTypeId,
     detailLabel: 'Capacità',
@@ -453,7 +453,7 @@ Future<bool> insertMaintenanceActivity(
   final privileges = await UserService().getUserPrivileges(userId);
   if (!context.mounted) return false;
   final helis = {
-    for (final p in privileges) p.helicopterTypeId: p.helicopterCode,
+    for (final p in privileges) p.helicopterTypeId: p.helicopterMds,
   };
   final f = await showActivityEditDialog(
     context,
@@ -514,7 +514,7 @@ Future<bool> insertFlight(
   final crew = await users.getUserCrewAssignments(userId);
   final caps = await users.getUserTobCapabilities(userId);
   if (!context.mounted) return false;
-  final helis = {for (final c in crew) c.helicopterTypeId: c.helicopterCode};
+  final helis = {for (final c in crew) c.helicopterTypeId: c.helicopterMds};
   bool has(int heli, String type) =>
       crew.any((c) => c.helicopterTypeId == heli && c.crewType == type);
   final f = await showActivityEditDialog(
@@ -663,9 +663,9 @@ Future<bool> editUsefulActivity(
   final privileges = await users.getUserPrivileges(a.userId);
   if (!context.mounted) return false;
   final helis = {
-    for (final l in licenses) l.helicopterTypeId: l.helicopterCode,
-    for (final p in privileges) p.helicopterTypeId: p.helicopterCode,
-    if (a.helicopterTypeId != null) a.helicopterTypeId!: a.helicopterCode,
+    for (final l in licenses) l.helicopterTypeId: l.helicopterMds,
+    for (final p in privileges) p.helicopterTypeId: p.helicopterMds,
+    if (a.helicopterTypeId != null) a.helicopterTypeId!: a.helicopterMds,
   };
   final fields = await showActivityEditDialog(
     context,

@@ -772,7 +772,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .length;
       return _HeliMaintenanceItem(
         helicopterId: heliId,
-        helicopterCode: ht.code,
+        helicopterMds: ht.name,
         licenseLabel: licLabel,
         privilegeCount: privCount,
       );
@@ -1071,7 +1071,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                                       MainAxisSize.min,
                                                   children: [
                                                     Text(
-                                                      item.helicopterCode,
+                                                      item.helicopterMds,
                                                       style: Theme.of(context)
                                                           .textTheme
                                                           .bodyLarge
@@ -1255,13 +1255,13 @@ class _PendingSection extends StatelessWidget {
 class _HeliMaintenanceItem {
   const _HeliMaintenanceItem({
     required this.helicopterId,
-    required this.helicopterCode,
+    required this.helicopterMds,
     this.licenseLabel,
     required this.privilegeCount,
   });
 
   final int helicopterId;
-  final String helicopterCode;
+  final String helicopterMds;
   final String? licenseLabel;
   final int privilegeCount;
 }

@@ -103,7 +103,7 @@ void main() {
       int? cat,
     ]) => PrivilegeCurrencyStatus(
       helicopterTypeId: heli,
-      helicopterCode: 'H$heli',
+      helicopterMds: 'H$heli',
       privilegeTypeId: priv,
       licenseTypeId: cat,
       privilegeName: 'P$priv',
