@@ -17,7 +17,6 @@ import '../../services/currency_service.dart';
 import '../../services/p66_service.dart';
 import '../../services/pta_service.dart';
 import '../../services/report_service.dart';
-import '../../services/timbro.dart';
 import '../../services/user_service.dart';
 import '../../widgets/account_menu_button.dart';
 import '../../widgets/activity_edit_dialog.dart';
@@ -69,8 +68,6 @@ class _AdminPrivilegesDashboardState
   final List<String> _statusChipFilters = [];
   final List<int> _helicopterTypeIds = [];
   final List<int> _privilegeTypeIds = [];
-  // Timbro: categoria del timbro ('C', 'B', 'A', `stampKind`) o '-' = senza.
-  final List<String> _stampFilters = [];
   // Numero di timbro esatto («17» = 017), separato dalla ricerca per nome.
   String _stampNumber = '';
   final _stampCtrl = TextEditingController();
@@ -150,7 +147,6 @@ class _AdminPrivilegesDashboardState
       _statusChipFilters.length +
       _helicopterTypeIds.length +
       _privilegeTypeIds.length +
-      _stampFilters.length +
       (_stampNumber.trim().isEmpty ? 0 : 1) +
       (_onlyTi ? 1 : 0) +
       (_onlyEtp ? 1 : 0);
@@ -162,7 +158,6 @@ class _AdminPrivilegesDashboardState
       _statusChipFilters.clear();
       _helicopterTypeIds.clear();
       _privilegeTypeIds.clear();
-      _stampFilters.clear();
       _stampNumber = '';
       _stampCtrl.clear();
       _onlyTi = false;
@@ -613,14 +608,7 @@ class _AdminPrivilegesDashboardState
           (!_onlyTi || row.user.isTi) && (!_onlyEtp || row.user.isEtp);
       final stamps = row.user.timbri;
       final stampNo = int.tryParse(_stampNumber.trim());
-      final matchesStamp =
-          (stampNo == null || stamps.contains(stampNo)) &&
-          (_stampFilters.isEmpty ||
-              (stamps.isEmpty
-                  ? _stampFilters.contains('-')
-                  : stamps.any(
-                      (n) => _stampFilters.contains(stampKind(n).$1),
-                    )));
+      final matchesStamp = stampNo == null || stamps.contains(stampNo);
 
       return matchesSearch &&
           matchesFilters &&
@@ -2091,14 +2079,43 @@ class _AdminPrivilegesDashboardState
           children: [
             FiltersHeader(active: _activeFilterCount, onClear: _clearFilters),
             const SizedBox(height: 8),
-            TextField(
-              controller: _searchCtrl,
-              decoration: const InputDecoration(
-                hintText: 'Cerca nome o licenza',
-                prefixIcon: Icon(Icons.search),
-                isDense: true,
-              ),
-              onChanged: (value) => setState(() => _search = value),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      hintStyle: TextStyle(fontSize: 14),
+                      hintText: 'Nome o licenza',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      prefixIconConstraints: BoxConstraints(minWidth: 28),
+                      contentPadding: EdgeInsets.fromLTRB(0, 12, 4, 12),
+                      isDense: true,
+                    ),
+                    onChanged: (value) => setState(() => _search = value),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 76,
+                  child: TextField(
+                    controller: _stampCtrl,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(
+                      hintStyle: TextStyle(fontSize: 14),
+                      hintText: 'Timbro',
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 12,
+                      ),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _stampNumber = v),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             ListTile(
@@ -2175,36 +2192,6 @@ class _AdminPrivilegesDashboardState
                     selected: _privilegeTypeIds.contains(priv.id),
                     onTap: () => _toggleFilterId(_privilegeTypeIds, priv.id),
                   ),
-              ],
-            ),
-            FilterSection(
-              title: 'Timbro',
-              children: [
-                for (final (key, label, tip) in const [
-                  ('C', 'C', 'Esagono, 001-099'),
-                  ('B', 'B', 'Cerchio, 100-899'),
-                  ('A', 'A', 'Quadrato, 900-999'),
-                  ('-', 'Senza timbro', 'Nessun timbro assegnato'),
-                ])
-                  FilterPill(
-                    label: label,
-                    tooltip: tip,
-                    selected: _stampFilters.contains(key),
-                    onTap: () => _toggleFilterValue(_stampFilters, key),
-                  ),
-                SizedBox(
-                  width: 110,
-                  child: TextField(
-                    controller: _stampCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: 'N. timbro',
-                      prefixIcon: Icon(Icons.tag, size: 18),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => setState(() => _stampNumber = v),
-                  ),
-                ),
               ],
             ),
             FilterSection(
