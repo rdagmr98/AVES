@@ -19,6 +19,6 @@ Ritagli senza sfondo (rembg, modello `birefnet-general`, che tiene pattini e car
 | `sm1019.webp` | Wikimedia Commons, File:SIAI-Marchetti SM1019E, Italy - Army JP7373839.jpg | GFDL 1.2 | Aldo Bidini |
 | `shadow.webp` (RQ-7) | Wikimedia Commons, File:Exercise Swift Response RQ-7B V2 Shadow Operations 7195401.jpg (ritagliato sul velivolo) | Pubblico dominio (US Army) | Staff Sgt. Malcolm Cohens-Ashley |
 | `nh90.webp` | Wikimedia Commons, File:NH Industries NH-90, Italy - Army JP7122666.jpg | GFDL 1.2 | Aldo Bidini |
-| `uh205.webp` | Wikimedia Commons, File:Italian Army Agusta AB-205A-1 Bidini-1.jpg | GFDL 1.2 | Aldo Bidini |
+| `uh205.webp` | Wikimedia Commons, File:Italian Army exercise Lavaredo 2019 - 03.jpg (AB-205 del 4° Rgt. «Altair», foto usata anche sul sito CAAE `imgs/ab205_improved.jpg`) | CC BY 2.5 | Esercito Italiano |
 | `uh169b.webp` | Foto CAAE fornita dall'utente, sito CAAE `imgs/luh169b_caae.jpg` (UH-169B EI-108, Viterbo LIRV) | © Esercito Italiano | Esercito Italiano |
 | `uh169d.webp` | Foto CAAE fornita dall'utente, sito CAAE `imgs/luh169d_caae.jpg` (UH-169D con pattini) | © Esercito Italiano | Esercito Italiano |
