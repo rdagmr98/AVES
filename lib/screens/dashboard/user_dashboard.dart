@@ -490,10 +490,6 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
         const SizedBox(height: 28),
         Text('Elicotteri', style: sectionStyle),
         const SizedBox(height: 12),
-        _HelicopterTiles(
-          helicopters: assignedHelicopters,
-          onTap: openHelicopter,
-        ),
       ],
     ];
 
@@ -528,9 +524,33 @@ class _UserDashboardState extends ConsumerState<UserDashboard> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  children: children,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      sliver: SliverList.list(children: children),
+                    ),
+                    // Gli elicotteri prendono tutta l'altezza che resta sopra i
+                    // pulsanti in basso (96), su qualunque telefono.
+                    if (assignedHelicopters.isNotEmpty)
+                      SliverLayoutBuilder(
+                        builder: (context, c) => SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                          sliver: SliverToBoxAdapter(
+                            child: _HelicopterTiles(
+                              helicopters: assignedHelicopters,
+                              onTap: openHelicopter,
+                              width: c.crossAxisExtent - 32,
+                              height: c.viewportMainAxisExtent -
+                                  c.precedingScrollExtent -
+                                  96,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                  ],
                 ),
               ),
             ),
@@ -716,34 +736,88 @@ class _Badge extends StatelessWidget {
 }
 
 /// Miniature degli elicotteri assegnati: ritaglio senza sfondo e nome.
+/// Riempiono [height]: si sceglie il numero di colonne che dà l'immagine più
+/// grande, l'ultima riga incompleta si allarga su tutta la larghezza.
 class _HelicopterTiles extends StatelessWidget {
-  const _HelicopterTiles({required this.helicopters, required this.onTap});
+  const _HelicopterTiles({
+    required this.helicopters,
+    required this.onTap,
+    required this.width,
+    required this.height,
+  });
 
   final List<HelicopterType> helicopters;
   final ValueChanged<HelicopterType> onTap;
+  final double width;
+  final double height;
+
+  static const _gap = 12.0;
+  // margini della foto nella tile a riempimento (il nome sta nei 18 in basso)
+  static const _padH = 12.0, _padV = 24.0;
 
   @override
   Widget build(BuildContext context) {
     final sorted = [...helicopters]..sort((a, b) => a.code.compareTo(b.code));
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = math.max(3, constraints.maxWidth ~/ 150);
-        final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final heli in sorted)
-              SizedBox(width: width, child: _tile(heli)),
-          ],
-        );
-      },
+    final n = sorted.length;
+    var best = 0.0, cols = 1;
+    for (var c = 1; c <= n; c++) {
+      final r = (n / c).ceil();
+      final byWidth = (width - _gap * (c - 1)) / c - _padH;
+      final byHeight = ((height - _gap * (r - 1)) / r - _padV) * 1.6;
+      final size = math.min(byWidth, byHeight);
+      if (size > best) (best, cols) = (size, c);
+    }
+    // Troppi elicotteri o poco spazio: altezza naturale, la pagina scorre.
+    if (best < 80) {
+      final columns = math.max(3, width ~/ 150);
+      final w = (width - _gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: _gap,
+        runSpacing: _gap,
+        children: [
+          for (final heli in sorted) SizedBox(width: w, child: _tile(heli)),
+        ],
+      );
+    }
+    return SizedBox(
+      height: height,
+      child: Column(
+        spacing: _gap,
+        children: [
+          for (var i = 0; i < n; i += cols)
+            Expanded(
+              child: Row(
+                spacing: _gap,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final heli in sorted.skip(i).take(cols))
+                    Expanded(child: _tile(heli, fill: true)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _tile(HelicopterType heli) {
+  Widget _tile(HelicopterType heli, {bool fill = false}) {
     final image = helicopterImage(heli.code);
     final accent = catalogAccent(heli.code);
+    final picture = image == null
+        ? Icon(Icons.flight, color: accent, size: 32)
+        : Image.asset(image, fit: BoxFit.contain);
+    final name = Text(
+      heli.name.isEmpty ? heli.code : heli.name,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: AppColors.textPrimary,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        shadows: [Shadow(blurRadius: 4)],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(18),
@@ -758,30 +832,30 @@ class _HelicopterTiles extends StatelessWidget {
         ),
         child: InkWell(
           onTap: () => onTap(heli),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-            child: Column(
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child: image == null
-                      ? Icon(Icons.flight, color: accent, size: 32)
-                      : Image.asset(image, fit: BoxFit.contain),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  heli.name.isEmpty ? heli.code : heli.name,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+          // A riempimento il nome sta sul bordo basso della foto (margine
+          // vuoto del ritaglio): l'immagine prende quasi tutta la tile.
+          child: fill
+              ? Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 18),
+                        child: picture,
+                      ),
+                    ),
+                    Positioned(left: 8, right: 8, bottom: 6, child: name),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+                  child: Column(
+                    children: [
+                      AspectRatio(aspectRatio: 16 / 10, child: picture),
+                      const SizedBox(height: 10),
+                      name,
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );

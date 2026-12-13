@@ -1,6 +1,6 @@
 # Crediti immagini
 
-Ritagli senza sfondo (rembg, modello `isnet-general-use`, tenuta solo la sagoma principale) in `assets/images/helicopters/*.webp`, tutti su tela 480x300 con l'elicottero centrato.
+Ritagli senza sfondo (rembg, modello `isnet-general-use`, tenuta solo la sagoma principale) in `assets/images/helicopters/*.webp`, tutti su tela 960x600 con l'elicottero centrato.
 
 | File | Fonte | Licenza | Autore |
 |------|-------|---------|--------|
