@@ -20,5 +20,5 @@ Ritagli senza sfondo (rembg, modello `birefnet-general`, che tiene pattini e car
 | `shadow.webp` (RQ-7) | Wikimedia Commons, File:Exercise Swift Response RQ-7B V2 Shadow Operations 7195401.jpg (ritagliato sul velivolo) | Pubblico dominio (US Army) | Staff Sgt. Malcolm Cohens-Ashley |
 | `nh90.webp` | Wikimedia Commons, File:NH Industries NH-90, Italy - Army JP7122666.jpg | GFDL 1.2 | Aldo Bidini |
 | `uh205.webp` | Wikimedia Commons, File:Italian Army Agusta AB-205A-1 Bidini-1.jpg | GFDL 1.2 | Aldo Bidini |
-| `uh169b.webp` | Wikimedia Commons, File:Italian Army RAF Fairford 12.7.23 (53076905569).jpg (UH-169B EI.109) | CC BY-SA 2.0 | Colin Cooke Photo |
-| `uh169d.webp` | Wikimedia Commons, File:UH-169 (53357366274).jpg (stessa cellula AW169 dell'Esercito) | CC BY-SA 2.0 | Airwolfhound |
+| `uh169b.webp` | Foto CAAE fornita dall'utente, sito CAAE `imgs/luh169b_caae.jpg` (UH-169B EI-108, Viterbo LIRV) | © Esercito Italiano | Esercito Italiano |
+| `uh169d.webp` | Foto CAAE fornita dall'utente, sito CAAE `imgs/luh169d_caae.jpg` (UH-169D con pattini) | © Esercito Italiano | Esercito Italiano |
