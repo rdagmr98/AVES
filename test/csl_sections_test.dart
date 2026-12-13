@@ -29,7 +29,7 @@ void main() {
     final sections = buildCslSections(
       reference: {
         'helicopterTypes': [
-          {'id': 1, 'code': 'AB206', 'name': 'AB 206'},
+          {'id': 1, 'code': 'AB206', 'name': 'RH-206C'},
         ],
         'licenseTypes': [
           {'id': 3, 'code': 'B1.3', 'name': ''},

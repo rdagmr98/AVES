@@ -193,10 +193,7 @@ List<CslSection> buildCslSections({
             category: category,
             licenseNumber: user.numeroLicenza ?? '',
             stamps: user.timbri,
-            helicopter:
-                _mds[helis[heli]?['code']] ??
-                helis[heli]?['name'] as String? ??
-                '?',
+            helicopter: helis[heli]?['name'] as String? ?? '?',
             goPrivilegeIds: {for (final p in go) p['privilege_type_id'] as int},
             expiry: go
                 .map((p) => goExpiry[p]!)
@@ -246,11 +243,6 @@ const _zebra = PdfColor.fromInt(0xFFF4F6F9);
 const _line = PdfColor.fromInt(0xFFCFD6E0);
 const _legendBg = PdfColor.fromInt(0xFFF8F9FB);
 const _band = PdfColor.fromInt(0xFFDCE4EF);
-
-/// Designazione MDS dell'Annesso 1 per codice tipo (`helicopterTypes.code`);
-/// i tipi assenti usano il nome dell'app.
-// ponytail: mappa fissa, campo `mds` in reference.json se i tipi cambiano.
-const _mds = {'AB206': 'RH-206C', 'UH205': 'UH-205A'};
 
 const _months = [
   'gen',
