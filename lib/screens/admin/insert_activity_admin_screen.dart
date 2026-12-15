@@ -18,6 +18,7 @@ import '../../services/user_service.dart';
 import '../../widgets/admin_app_bar_leading.dart';
 import '../../widgets/currency_badge_widget.dart';
 import '../../widgets/filter_panel.dart';
+import '../../widgets/form_parts.dart';
 import '../../widgets/hours_field.dart';
 import '../../widgets/user_avatar.dart';
 
@@ -47,6 +48,8 @@ class _InsertActivityAdminScreenState
   final _seminarDescCtrl = TextEditingController();
   final _crewFlightHoursCtrl = TextEditingController();
   final _crewFlightDescCtrl = TextEditingController();
+  final _crewFlightCarrCtrl = TextEditingController();
+  final _crewFlightMatricolaCtrl = TextEditingController();
   final _workOrderMatricolaCtrl = TextEditingController();
   final _workOrderNumCarrCtrl = TextEditingController();
   final _workOrderOrdLavCtrl = TextEditingController();
@@ -116,6 +119,8 @@ class _InsertActivityAdminScreenState
     _seminarDescCtrl.dispose();
     _crewFlightHoursCtrl.dispose();
     _crewFlightDescCtrl.dispose();
+    _crewFlightCarrCtrl.dispose();
+    _crewFlightMatricolaCtrl.dispose();
     _workOrderMatricolaCtrl.dispose();
     _workOrderNumCarrCtrl.dispose();
     _workOrderOrdLavCtrl.dispose();
@@ -549,7 +554,11 @@ class _InsertActivityAdminScreenState
     final fmt = DateFormat('dd/MM/yyyy');
     return _teamTab(
       helicopterId: _workOrderHelicopterId,
-      onHelicopter: (v) => _workOrderHelicopterId = v,
+      onHelicopter: (v) {
+        _workOrderHelicopterId = v;
+        _workOrderNumCarrCtrl.clear();
+        _workOrderMatricolaCtrl.clear();
+      },
       team: _workOrderTeam,
       search: _workOrderSearch,
       onSearch: (v) => setState(() => _workOrderSearch = v),
@@ -588,12 +597,11 @@ class _InsertActivityAdminScreenState
           ],
           onChanged: (value) => setState(() => _workOrderActivityType = value),
         ),
-        _field(
-          _workOrderMatricolaCtrl,
-          'Matricola militare (opzionale)',
-          hint: 'es. MM1234',
+        CarrozzellaFields(
+          helicopterId: _workOrderHelicopterId,
+          carr: _workOrderNumCarrCtrl,
+          matricola: _workOrderMatricolaCtrl,
         ),
-        _field(_workOrderNumCarrCtrl, 'Num. carrozzella (opzionale)'),
         _field(_workOrderOrdLavCtrl, 'Ordine di lavoro (opzionale)'),
         _field(_workOrderDescCtrl, 'Descrizione (opzionale)', maxLines: 2),
       ],
@@ -603,7 +611,11 @@ class _InsertActivityAdminScreenState
   Widget _buildMaintenanceTab() {
     return _teamTab(
       helicopterId: _maintenanceHelicopterId,
-      onHelicopter: (v) => _maintenanceHelicopterId = v,
+      onHelicopter: (v) {
+        _maintenanceHelicopterId = v;
+        _maintenanceNumCarrCtrl.clear();
+        _maintenanceMatricolaCtrl.clear();
+      },
       team: _maintenanceTeam,
       search: _maintenanceUserSearch,
       onSearch: (v) => setState(() => _maintenanceUserSearch = v),
@@ -617,12 +629,11 @@ class _InsertActivityAdminScreenState
               _pickDate((value) => _maintenanceDate = value, _maintenanceDate),
         ),
         _field(_maintenanceDescCtrl, 'Descrizione', maxLines: 2),
-        _field(
-          _maintenanceMatricolaCtrl,
-          'Matricola militare (opzionale)',
-          hint: 'es. MM1234',
+        CarrozzellaFields(
+          helicopterId: _maintenanceHelicopterId,
+          carr: _maintenanceNumCarrCtrl,
+          matricola: _maintenanceMatricolaCtrl,
         ),
-        _field(_maintenanceNumCarrCtrl, 'Num. carrozzella (opzionale)'),
         _field(_maintenanceOrdLavCtrl, 'Ordine di lavoro (opzionale)'),
       ],
     );
@@ -796,6 +807,8 @@ class _InsertActivityAdminScreenState
       final desc = _crewFlightDescCtrl.text.trim().isEmpty
           ? null
           : _crewFlightDescCtrl.text.trim();
+      final carr = _crewFlightCarrCtrl.text.trim();
+      final matricola = _crewFlightMatricolaCtrl.text.trim();
       for (final MapEntry(key: userId, value: role) in _crewPick.entries) {
         if (role.startsWith('TOB')) {
           await _activityService.addTobActivityValidated(
@@ -808,6 +821,8 @@ class _InsertActivityAdminScreenState
               activityDate: _crewFlightDate,
               flightHours: hours,
               description: desc,
+              numeroCorrozzella: carr.isEmpty ? null : carr,
+              matricolaMilitare: matricola.isEmpty ? null : matricola,
               submittedBy: adminId,
             ),
             adminId,
@@ -822,6 +837,8 @@ class _InsertActivityAdminScreenState
               flightHours: hours,
               description: desc,
               isPoligono: role == 'MTB' && _crewFlightIsPoligono,
+              numeroCorrozzella: carr.isEmpty ? null : carr,
+              matricolaMilitare: matricola.isEmpty ? null : matricola,
               submittedBy: adminId,
             ),
             adminId,
@@ -836,6 +853,8 @@ class _InsertActivityAdminScreenState
           _crewFlightIsPoligono = false;
           _crewFlightHoursCtrl.clear();
           _crewFlightDescCtrl.clear();
+          _crewFlightCarrCtrl.clear();
+          _crewFlightMatricolaCtrl.clear();
           _crewFlightDate = DateTime.now();
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -945,6 +964,8 @@ class _InsertActivityAdminScreenState
           onChanged: (v) => setState(() {
             _crewFlightHelicopterId = v;
             _crewPick.clear();
+            _crewFlightCarrCtrl.clear();
+            _crewFlightMatricolaCtrl.clear();
             _crewFlightIsPoligono = false;
           }),
         ),
@@ -957,6 +978,12 @@ class _InsertActivityAdminScreenState
         ),
         const SizedBox(height: 16),
         HoursField(controller: _crewFlightHoursCtrl, label: 'Ore di volo'),
+        if (heli != null)
+          CarrozzellaFields(
+            helicopterId: heli,
+            carr: _crewFlightCarrCtrl,
+            matricola: _crewFlightMatricolaCtrl,
+          ),
         if (_crewPick.containsValue('MTB'))
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,

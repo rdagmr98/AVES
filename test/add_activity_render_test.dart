@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:aves_currency/constants/app_constants.dart';
 import 'package:aves_currency/models/reference_models.dart';
 import 'package:aves_currency/models/user_models.dart';
 import 'package:aves_currency/providers/auth_provider.dart';
 import 'package:aves_currency/screens/activities/add_activity_screen.dart';
+import 'package:aves_currency/services/gh_db_service.dart';
+import 'package:aves_currency/widgets/form_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +90,7 @@ class _FakeAuth extends AuthProvider {
 Future<void> _open(WidgetTester tester, Size size, double scale) async {
   await loadTestFonts();
   await initializeDateFormatting('it');
+  await tester.runAsync(GhDbService().init);
   tester.view
     ..physicalSize = size * 2.0
     ..devicePixelRatio = 2.0;
@@ -116,9 +121,78 @@ Future<void> _open(WidgetTester tester, Size size, double scale) async {
   );
 }
 
-MockClient _github() => MockClient((req) async => http.Response('{}', 404));
+// Carrozzelle: le 4 vere del UH-169D, sul UH-169B 25 numeri come gli RH-206C
+// per vedere la griglia piena.
+final _aircraft = [
+  for (final (c, m) in [(118, 82216), (119, 82218), (120, 82219), (121, 82220)])
+    {'helicopter_type_id': 4, 'carrozzella': '$c', 'matricola': 'MM$m'},
+  for (var i = 0; i < 25; i++)
+    {
+      'helicopter_type_id': 3,
+      'carrozzella': '${527 + i * 5}',
+      'matricola': 'MM${80588 + i * 5}',
+    },
+];
+
+MockClient _github() => MockClient((req) async {
+  if (req.method != 'GET' || req.url.pathSegments.last != 'aircraft.json') {
+    return http.Response('{}', 404);
+  }
+  return http.Response(
+    jsonEncode({
+      'sha': 'x',
+      'content': base64.encode(utf8.encode(jsonEncode(_aircraft))),
+    }),
+    200,
+  );
+});
 
 void main() {
+  testWidgets('admin: carrozzella dalla tendina, matricola da sola', (
+    tester,
+  ) async {
+    await http.runWithClient(() async {
+      await loadTestFonts();
+      await tester.runAsync(GhDbService().init);
+      tester.view
+        ..physicalSize = const Size(500, 700) * 2.0
+        ..devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      final carr = TextEditingController();
+      final matricola = TextEditingController();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shotKey,
+          child: MaterialApp(
+            theme: AppTheme.dark.copyWith(
+              textTheme: AppTheme.dark.textTheme.apply(fontFamily: 'Roboto'),
+            ),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(24),
+                child: CarrozzellaFields(
+                  helicopterId: 4,
+                  carr: carr,
+                  matricola: matricola,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField).first);
+      await saveShot(tester, 'add_previews', 'admin_tendina');
+      await tester.tap(find.text('119  ·  MM82218').last);
+      await tester.pumpAndSettle();
+      expect(carr.text, '119');
+      expect(matricola.text, 'MM82218');
+      // fuori elenco: il numero scritto resta
+      await tester.enterText(find.byType(TextField).first, '601');
+      await tester.pumpAndSettle();
+      expect(carr.text, '601');
+    }, _github);
+  });
+
   // a: telefono alto come quello dell'utente; b: piccolo con testo grande
   for (final (v, size, scale) in [
     ('a', const Size(360, 900), 1.0),
@@ -180,6 +254,21 @@ void main() {
       }, _github);
     });
 
+    testWidgets('$v carrozzelle: un tocco e si va avanti', (tester) async {
+      await http.runWithClient(() async {
+        await _open(tester, size, scale);
+        await tester.tap(find.text('Volo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('UH-169B'));
+        await shot(tester, 'c1_carrozzelle_25');
+        expect(find.text('Su quale carrozzella?'), findsOneWidget);
+        // 25 carrozzelle: la griglia parte dal fondo, l'ultima è a portata
+        await tester.tap(find.text('647'));
+        await shot(tester, 'c2_giorno');
+        expect(find.text('In che giorno hai volato?'), findsOneWidget);
+      }, _github);
+    });
+
     testWidgets('$v volo dall\'ingresso al riepilogo e ritorno', (
       tester,
     ) async {
@@ -191,7 +280,7 @@ void main() {
         await shot(tester, '1_elicottero');
         await tester.tap(find.text('UH-169D'));
         await shot(tester, '1b_carrozzella');
-        // elenco flotta vuoto nel finto GitHub: numero e matricola a mano
+        // fuori elenco: numero e matricola a mano
         await tester.enterText(find.byType(TextField), '601');
         await tester.pump();
         await tester.enterText(find.byType(TextField).at(1), 'MM81234');

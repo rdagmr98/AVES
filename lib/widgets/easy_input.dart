@@ -23,6 +23,7 @@ class BigChoice extends StatelessWidget {
     required this.onTap,
     this.sub,
     this.check = true,
+    this.size = 20,
     this.icon,
     this.image,
   });
@@ -38,6 +39,9 @@ class BigChoice extends StatelessWidget {
 
   /// false: niente spunta, testo centrato su una riga (pulsanti stretti).
   final bool check;
+
+  /// Corpo del testo senza spunta (numeri grandi delle carrozzelle).
+  final double size;
 
   Widget _texts(double size, {bool center = false}) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -174,7 +178,7 @@ class BigChoice extends StatelessWidget {
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: _texts(20, center: true),
+                        child: _texts(size, center: true),
                       ),
                     ),
                   );

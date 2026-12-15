@@ -275,7 +275,9 @@ Future<Map<String, dynamic>?> showActivityEditDialog(
                               selected: picked[key]!.contains(o),
                               onSelected: (on) => setD(() {
                                 if (!multi) picked[key]!.clear();
-                                on ? picked[key]!.add(o) : picked[key]!.remove(o);
+                                on
+                                    ? picked[key]!.add(o)
+                                    : picked[key]!.remove(o);
                               }),
                             ),
                         ],
@@ -548,6 +550,10 @@ Future<bool> insertFlight(
       for (final c in crew)
         if (c.crewType == 'MTB') c.helicopterTypeId,
     },
+    texts: const {
+      'numero_corrozzella': ('N. carrozzella', null),
+      'matricola_militare': ('Matricola militare', null),
+    },
   );
   final heli = f?['helicopter_type_id'] as int?;
   if (f == null || heli == null) return false;
@@ -555,6 +561,8 @@ Future<bool> insertFlight(
   final hours = (f['flight_hours'] as num).toDouble();
   final desc = f['description'] as String?;
   final kind = f['kind'] as int?;
+  final carr = f['numero_corrozzella'] as String?;
+  final matricola = f['matricola_militare'] as String?;
   final acts = ActivityService();
   if (kind == _volo) {
     await acts.addFlightActivityValidated(
@@ -565,6 +573,8 @@ Future<bool> insertFlight(
         flightHours: hours,
         description: desc,
         isPoligono: f['is_poligono'] == true,
+        numeroCorrozzella: carr,
+        matricolaMilitare: matricola,
         submittedBy: adminId,
       ),
       adminId,
@@ -578,6 +588,8 @@ Future<bool> insertFlight(
         activityDate: date,
         flightHours: hours,
         description: desc,
+        numeroCorrozzella: carr,
+        matricolaMilitare: matricola,
         submittedBy: adminId,
       ),
       adminId,

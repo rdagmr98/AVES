@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
+import '../services/gh_db_service.dart';
 
 /// Larghezza da PC (finestra >= 900 px): 80% della finestra, al massimo [max].
 /// Null sotto i 900 px: telefono e tablet restano come prima.
@@ -223,6 +224,66 @@ class SaveBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Carrozzella della flotta (aves-data aircraft.json) negli inserimenti admin
+/// da PC: tendina che filtra mentre si scrive e accetta anche un numero fuori
+/// elenco; scelta dall'elenco, la matricola si compila da sola.
+class CarrozzellaFields extends StatelessWidget {
+  const CarrozzellaFields({
+    super.key,
+    required this.helicopterId,
+    required this.carr,
+    required this.matricola,
+  });
+
+  final int? helicopterId;
+  final TextEditingController carr;
+  final TextEditingController matricola;
+
+  @override
+  Widget build(BuildContext context) {
+    final fleet = {
+      for (final a in GhDbService().aircraft)
+        if (a['helicopter_type_id'] == helicopterId)
+          '${a['carrozzella']}': a['matricola'] as String? ?? '',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        DropdownMenu<String>(
+          // nuova tendina quando cambia l'elicottero
+          key: ValueKey(helicopterId),
+          controller: carr,
+          expandedInsets: EdgeInsets.zero,
+          enableFilter: true,
+          requestFocusOnTap: true,
+          menuHeight: 320,
+          label: const Text('Carrozzella (opzionale)'),
+          dropdownMenuEntries: [
+            for (final MapEntry(key: c, value: m) in fleet.entries)
+              DropdownMenuEntry(
+                value: c,
+                label: c,
+                labelWidget: Text(m.isEmpty ? c : '$c  ·  $m'),
+              ),
+          ],
+          onSelected: (c) {
+            if (c != null) matricola.text = fleet[c] ?? '';
+          },
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: matricola,
+          decoration: const InputDecoration(
+            labelText: 'Matricola militare (opzionale)',
+            hintText: 'es. MM80588',
+          ),
+        ),
+      ],
     );
   }
 }

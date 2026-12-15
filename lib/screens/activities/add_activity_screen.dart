@@ -453,10 +453,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     final maintenanceCats = [
       for (final l in auth.licenses)
         if (l.helicopterTypeId == _maintenanceHelicopterId)
-          _HelicopterOption(
-            id: l.licenseTypeId,
-            name: l.licenseCode,
-          ),
+          _HelicopterOption(id: l.licenseTypeId, name: l.licenseCode),
     ];
     _maintenanceNeedsLicense = maintenanceCats.length > 1;
     _maintenanceLicenseId = _maintenanceNeedsLicense
@@ -594,78 +591,102 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           'Su quale carrozzella?',
           optional: true,
           filled: carr.isNotEmpty,
-          ListView(
-            children: [
-              if (aircraft.isNotEmpty) ...[
-                BigChoices(
-                  columns: 3,
+          // Carrozzelle a tutta pagina dal basso, sotto il pollice: un tocco
+          // e si va avanti. Fuori elenco si scrive in fondo.
+          LayoutBuilder(
+            builder: (context, box) {
+              const gap = 10.0;
+              final n = aircraft.length;
+              final cols = n <= 4 ? 1 : (n <= 10 ? 2 : 4);
+              final rows = (n / cols).ceil();
+              // campo a mano, più la matricola se il numero è fuori elenco
+              final below = carr.isNotEmpty && listed == null ? 180 : 76;
+              final h = box.maxHeight.isFinite ? box.maxHeight : 0.0;
+              final rowH = ((h - below) / rows - gap).clamp(72.0, 220.0);
+              Widget tile(Map<String, dynamic> a) => BigChoice(
+                label: '${a['carrozzella']}',
+                // a 4 colonne la matricola rimpicciolirebbe il numero
+                sub: cols == 4 ? null : a['matricola'] as String?,
+                check: false,
+                size: cols == 1 ? 36 : 30,
+                selected: a == listed,
+                onTap: () => pick(() {
+                  _carrCtrl.text = '${a['carrozzella']}';
+                  _matricolaCtrl.text = a['matricola'] as String? ?? '';
+                }),
+              );
+              return SingleChildScrollView(
+                reverse: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final a in aircraft)
-                      BigChoice(
-                        label: '${a['carrozzella']}',
-                        check: false,
-                        selected: a == listed,
-                        onTap: () => pick(() {
-                          _carrCtrl.text = '${a['carrozzella']}';
-                          _matricolaCtrl.text = a['matricola'] as String? ?? '';
-                        }),
+                    for (var r = 0; r < rows; r++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: gap),
+                        child: SizedBox(
+                          height: rowH,
+                          child: Row(
+                            children: [
+                              for (var c = 0; c < cols; c++) ...[
+                                if (c > 0) const SizedBox(width: gap),
+                                Expanded(
+                                  child: r * cols + c < n
+                                      ? tile(aircraft[r * cols + c])
+                                      : const SizedBox(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    TextField(
+                      controller: _carrCtrl,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(fontSize: 22),
+                      onChanged: (v) => setState(() {
+                        final m = aircraft
+                            .where((a) => '${a['carrozzella']}' == v.trim())
+                            .firstOrNull;
+                        // matricola dell'elenco solo per una carrozzella dell'elenco
+                        if (m != null) {
+                          _matricolaCtrl.text = m['matricola'] as String? ?? '';
+                        } else if (aircraft.any(
+                          (a) => a['matricola'] == _matricolaCtrl.text,
+                        )) {
+                          _matricolaCtrl.clear();
+                        }
+                      }),
+                      decoration: InputDecoration(
+                        hintText: aircraft.isEmpty
+                            ? 'Numero di carrozzella'
+                            : 'Non c\'è? Scrivi il numero',
+                        hintStyle: const TextStyle(fontSize: 17),
+                      ),
+                    ),
+                    if (carr.isNotEmpty && listed == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: LabeledField(
+                          label: 'Matricola militare',
+                          optional: true,
+                          child: TextField(
+                            controller: _matricolaCtrl,
+                            style: const TextStyle(fontSize: 22),
+                            decoration: const InputDecoration(
+                              hintText: 'es. MM80588',
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
-              ],
-              TextField(
-                controller: _carrCtrl,
-                keyboardType: TextInputType.number,
-                style: const TextStyle(fontSize: 22),
-                onChanged: (v) => setState(() {
-                  final m = aircraft
-                      .where((a) => '${a['carrozzella']}' == v.trim())
-                      .firstOrNull;
-                  // matricola dell'elenco solo per una carrozzella dell'elenco
-                  if (m != null) {
-                    _matricolaCtrl.text = m['matricola'] as String? ?? '';
-                  } else if (aircraft.any(
-                    (a) => a['matricola'] == _matricolaCtrl.text,
-                  )) {
-                    _matricolaCtrl.clear();
-                  }
-                }),
-                decoration: InputDecoration(
-                  hintText: aircraft.isEmpty
-                      ? 'Numero di carrozzella'
-                      : 'Non è in elenco? Scrivi il numero',
-                ),
-              ),
-              if (listed != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Matricola ${listed['matricola'] ?? '-'}',
-                    textAlign: TextAlign.center,
-                    style: muted,
-                  ),
-                )
-              else if (carr.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: LabeledField(
-                    label: 'Matricola militare',
-                    optional: true,
-                    child: TextField(
-                      controller: _matricolaCtrl,
-                      style: const TextStyle(fontSize: 22),
-                      decoration: const InputDecoration(
-                        hintText: 'es. MM80588',
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+              );
+            },
           ),
         ),
       ];
     }
+
     // «Nome (dettagli)»: i dettagli sotto, più piccoli.
     (String, String?) split(String s) {
       final i = s.indexOf(' (');
@@ -1444,10 +1465,7 @@ class _Step {
 }
 
 class _HelicopterOption {
-  const _HelicopterOption({
-    required this.id,
-    required this.name,
-  });
+  const _HelicopterOption({required this.id, required this.name});
 
   final int id;
   final String name;
