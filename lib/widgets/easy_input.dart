@@ -261,8 +261,8 @@ class BigChoices extends StatelessWidget {
   );
 }
 
-/// Giorno: «Oggi» grande e sotto il calendario già aperto, a celle grandi che
-/// riempiono lo spazio. Niente giorni futuri né prima di [first].
+/// Giorno: calendario già aperto e sotto «Oggi» grande, in basso dove arriva
+/// il pollice. Niente giorni futuri né prima di [first].
 class DayPicker extends StatefulWidget {
   const DayPicker({
     super.key,
@@ -314,7 +314,7 @@ class _DayPickerState extends State<DayPicker> {
       final isToday = day == today;
       final radius = BorderRadius.circular(12);
       return Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
         child: Material(
           color: Colors.transparent,
           child: Ink(
@@ -375,13 +375,120 @@ class _DayPickerState extends State<DayPicker> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        // sotto i 460 dp il calendario resta a 460 e si scorre
-        final fits = box.maxHeight.isFinite && box.maxHeight >= 460;
-        final content = SizedBox(
-          height: fits ? box.maxHeight : 460,
+        // Righe al massimo 56 dp (a tutta altezza le celle erano alte e
+        // strette) e tutto in basso con «Oggi» per ultimo, sotto il pollice.
+        // 190 = mese, giorni della settimana, margini e «Oggi». Se non entra
+        // si scorre, partendo dal fondo.
+        final h = box.maxHeight.isFinite ? box.maxHeight : 0.0;
+        final rowH = ((h - 190) / rows).clamp(44.0, 56.0);
+        return SingleChildScrollView(
+          reverse: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color.lerp(
+                        AppColors.surface,
+                        AppColors.surfaceVariant,
+                        0.35,
+                      )!,
+                      AppColors.surface,
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          iconSize: 32,
+                          color: AppColors.textPrimary,
+                          disabledColor: AppColors.textHint.withValues(
+                            alpha: 0.4,
+                          ),
+                          tooltip: 'Mese prima',
+                          onPressed: _month.isAfter(_monthOf(first))
+                              ? () => moveMonth(-1)
+                              : null,
+                          icon: const Icon(Icons.chevron_left_rounded),
+                        ),
+                        Expanded(
+                          child: Text(
+                            title[0].toUpperCase() + title.substring(1),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          iconSize: 32,
+                          color: AppColors.textPrimary,
+                          disabledColor: AppColors.textHint.withValues(
+                            alpha: 0.4,
+                          ),
+                          tooltip: 'Mese dopo',
+                          onPressed: _month.isBefore(_monthOf(today))
+                              ? () => moveMonth(1)
+                              : null,
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        for (final w in const [
+                          'L',
+                          'M',
+                          'M',
+                          'G',
+                          'V',
+                          'S',
+                          'D',
+                        ])
+                          Expanded(
+                            child: Text(
+                              w,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                      child: Divider(height: 1, color: AppColors.divider),
+                    ),
+                    for (var r = 0; r < rows; r++)
+                      SizedBox(
+                        height: rowH,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var c = 0; c < 7; c++)
+                              Expanded(child: cell(r * 7 + c)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 height: 76,
                 child: BigChoice(
@@ -392,124 +499,9 @@ class _DayPickerState extends State<DayPicker> {
                   onTap: () => widget.onChanged(today),
                 ),
               ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Color.lerp(
-                          AppColors.surface,
-                          AppColors.surfaceVariant,
-                          0.35,
-                        )!,
-                        AppColors.surface,
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            iconSize: 32,
-                            color: AppColors.textPrimary,
-                            disabledColor: AppColors.textHint.withValues(
-                              alpha: 0.4,
-                            ),
-                            tooltip: 'Mese prima',
-                            onPressed: _month.isAfter(_monthOf(first))
-                                ? () => moveMonth(-1)
-                                : null,
-                            icon: const Icon(Icons.chevron_left_rounded),
-                          ),
-                          Expanded(
-                            child: Text(
-                              title[0].toUpperCase() + title.substring(1),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.2,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            iconSize: 32,
-                            color: AppColors.textPrimary,
-                            disabledColor: AppColors.textHint.withValues(
-                              alpha: 0.4,
-                            ),
-                            tooltip: 'Mese dopo',
-                            onPressed: _month.isBefore(_monthOf(today))
-                                ? () => moveMonth(1)
-                                : null,
-                            icon: const Icon(Icons.chevron_right_rounded),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          for (final w in const [
-                            'L',
-                            'M',
-                            'M',
-                            'G',
-                            'V',
-                            'S',
-                            'D',
-                          ])
-                            Expanded(
-                              child: Text(
-                                w,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 6,
-                        ),
-                        child: Divider(height: 1, color: AppColors.divider),
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            for (var r = 0; r < rows; r++)
-                              Expanded(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    for (var c = 0; c < 7; c++)
-                                      Expanded(child: cell(r * 7 + c)),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         );
-        return fits ? content : SingleChildScrollView(child: content);
       },
     );
   }
