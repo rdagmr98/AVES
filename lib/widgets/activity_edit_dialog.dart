@@ -348,7 +348,7 @@ Future<bool> editMaintenanceActivity(
     texts: {
       'ordine_lavoro': ('Ordine di lavoro', a.ordineLavoro),
       'matricola_militare': ('Matricola militare', a.matricolaMilitare),
-      'numero_corrozzella': ('N. corrozzella', a.numeroCorrozzella),
+      'numero_corrozzella': ('N. carrozzella', a.numeroCorrozzella),
     },
     choices: {
       'livello': ('Linea o base', a.livello, maintenanceLevels, false),
@@ -388,6 +388,10 @@ Future<bool> editFlightActivity(
       for (final c in crew)
         if (c.crewType == 'MTB') c.helicopterTypeId,
       if (a.isPoligono) a.helicopterTypeId,
+    },
+    texts: {
+      'numero_corrozzella': ('N. carrozzella', a.numeroCorrozzella),
+      'matricola_militare': ('Matricola militare', a.matricolaMilitare),
     },
   );
   if (fields == null) return false;
@@ -429,6 +433,10 @@ Future<bool> editTobActivity(
     },
     detailId: a.tobCapabilityId,
     hours: a.flightHours,
+    texts: {
+      'numero_corrozzella': ('N. carrozzella', a.numeroCorrozzella),
+      'matricola_militare': ('Matricola militare', a.matricolaMilitare),
+    },
   );
   if (fields == null) return false;
   await ActivityService().updateTobActivity(
@@ -471,7 +479,7 @@ Future<bool> insertMaintenanceActivity(
     texts: const {
       'ordine_lavoro': ('Ordine di lavoro', null),
       'matricola_militare': ('Matricola militare', null),
-      'numero_corrozzella': ('N. corrozzella', null),
+      'numero_corrozzella': ('N. carrozzella', null),
     },
     choices: const {
       'livello': ('Linea o base', null, maintenanceLevels, false),

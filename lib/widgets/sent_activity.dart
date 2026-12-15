@@ -68,6 +68,9 @@ Future<List<SentActivity>> loadSentActivities(
   String? text(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
   bool want(int t, int? id) =>
       (type == null || type == t) && (ids == null || ids.contains(id));
+  String? machine(String? carr, String? mm) => text(carr) == null
+      ? null
+      : 'Carrozzella $carr${text(mm) != null ? ' · $mm' : ''}';
   final rows = <SentActivity>[
     if (type == null || type == 0)
       for (final a in await service.getUserMaintenanceActivities(userId))
@@ -84,9 +87,7 @@ Future<List<SentActivity>> loadSentActivities(
               ?a.amcLabel,
               if (text(a.ordineLavoro) != null)
                 'Ordine di lavoro ${a.ordineLavoro}',
-              if (text(a.numeroCorrozzella) != null)
-                'Carrozzella ${a.numeroCorrozzella}'
-                    '${text(a.matricolaMilitare) != null ? ' · ${a.matricolaMilitare}' : ''}',
+              ?machine(a.numeroCorrozzella, a.matricolaMilitare),
               ?text(a.description),
             ],
             a.isValidated,
@@ -104,6 +105,7 @@ Future<List<SentActivity>> loadSentActivities(
             [
               df.format(a.activityDate),
               if (a.isPoligono) 'Poligono',
+              ?machine(a.numeroCorrozzella, a.matricolaMilitare),
               ?text(a.description),
             ],
             a.isValidated,
@@ -121,6 +123,7 @@ Future<List<SentActivity>> loadSentActivities(
             [
               df.format(a.activityDate),
               text(a.capabilityName) ?? 'Volo base TOB',
+              ?machine(a.numeroCorrozzella, a.matricolaMilitare),
               ?text(a.description),
             ],
             a.isValidated,

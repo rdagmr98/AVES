@@ -177,7 +177,8 @@ class _ValidateActivitiesScreenState
             i.userFullName,
             i.helicopterMds,
             i.privilegeName,
-            [?i.amcLabel, ?i.description].join(' — '),
+            [?i.amcLabel, ?_carr(i.numeroCorrozzella), ?i.description]
+                .join(' — '),
             i.activityDate,
           ),
           validate: (i) =>
@@ -239,7 +240,7 @@ class _ValidateActivitiesScreenState
             i.userFullName,
             i.helicopterMds,
             '${formatHours(i.flightHours)} h',
-            i.description,
+            [?_carr(i.numeroCorrozzella), ?i.description].join(' — '),
             i.activityDate,
           ),
           validate: (i) => _service.validateFlightActivity(i.id!, _adminId),
@@ -255,7 +256,7 @@ class _ValidateActivitiesScreenState
             i.userFullName,
             i.helicopterMds,
             '${i.capabilityName} · ${formatHours(i.flightHours)} h',
-            i.description,
+            [?_carr(i.numeroCorrozzella), ?i.description].join(' — '),
             i.activityDate,
           ),
           validate: (i) => _service.validateTobActivity(i.id!, _adminId),
@@ -265,6 +266,9 @@ class _ValidateActivitiesScreenState
         );
     }
   }
+
+  static String? _carr(String? c) =>
+      (c ?? '').trim().isEmpty ? null : 'Carr. ${c!.trim()}';
 
   String _heliCode(int id) =>
       ref

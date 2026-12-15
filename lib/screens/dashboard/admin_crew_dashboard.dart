@@ -1964,6 +1964,8 @@ class _CrewRecordDialog extends StatelessWidget {
                         [
                           a.helicopterMds,
                           a.isPoligono ? 'Volo poligono' : 'Volo',
+                          if (a.numeroCorrozzella != null)
+                            'carr. ${a.numeroCorrozzella}',
                           ?a.activityType,
                         ].join('  ·  ') +
                         hours(a.flightHours),
@@ -1983,6 +1985,8 @@ class _CrewRecordDialog extends StatelessWidget {
                         [
                           a.helicopterMds,
                           'TOB ${a.tobCapabilityId == null ? 'volo base' : a.capabilityName}',
+                          if (a.numeroCorrozzella != null)
+                            'carr. ${a.numeroCorrozzella}',
                           ?a.activityType,
                         ].join('  ·  ') +
                         hours(a.flightHours),

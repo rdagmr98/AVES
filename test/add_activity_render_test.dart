@@ -134,6 +134,9 @@ void main() {
         await shot(tester, 'm1_elicottero');
         expect(find.text('Domanda 1 di 8'), findsOneWidget);
         await tester.tap(find.text('UH-169D'));
+        await shot(tester, 'm1b_carrozzella');
+        expect(find.text('Su quale carrozzella?'), findsOneWidget);
+        await tester.tap(find.text('Salta'));
         await shot(tester, 'm2_privilegi');
         await tester.tap(find.text('Delibera al Volo'));
         await tester.tap(find.text('Manutenzione di Linea'));
@@ -154,8 +157,6 @@ void main() {
         await tester.enterText(find.byType(TextField), 'OL 123/26');
         await tester.pump();
         await tester.tap(find.text('Avanti'));
-        await shot(tester, 'm7_carrozzella');
-        await tester.tap(find.text('Salta'));
         await shot(tester, 'm8_lavoro');
         expect(find.text('Che lavoro hai fatto?'), findsOneWidget);
         await tester.tap(find.text('Invia'));
@@ -189,6 +190,13 @@ void main() {
         await tester.tap(find.text('Volo'));
         await shot(tester, '1_elicottero');
         await tester.tap(find.text('UH-169D'));
+        await shot(tester, '1b_carrozzella');
+        // elenco flotta vuoto nel finto GitHub: numero e matricola a mano
+        await tester.enterText(find.byType(TextField), '601');
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).at(1), 'MM81234');
+        await shot(tester, '1c_carrozzella_scritta');
+        await tester.tap(find.text('Avanti'));
         await shot(tester, '2_giorno');
         await tester.tap(find.text('Oggi'));
         await shot(tester, '3_ore_rotelle');
@@ -214,8 +222,12 @@ void main() {
         await shot(tester, '6_riepilogo');
         expect(find.text('Inviata'), findsOneWidget);
         expect(find.textContaining('$h h 35 min'), findsOneWidget);
+        expect(find.text('Carrozzella 601 · MM81234'), findsOneWidget);
 
-        await tester.tap(find.text('Le mie attività, anche le validate'));
+        final mine = find.text('Le mie attività, anche le validate');
+        await tester.ensureVisible(mine);
+        await tester.pumpAndSettle();
+        await tester.tap(mine);
         await shot(tester, '7_ingresso_con_attivita');
         // GhDbService è un singleton: ci sono anche le righe dei test prima
         expect(find.text('IN ATTESA'), findsWidgets);
@@ -223,7 +235,12 @@ void main() {
 
         await tester.tap(find.text('Volo'));
         await shot(tester, '8_di_nuovo');
-        expect(find.text('Domanda 1 di 4'), findsOneWidget);
+        expect(find.text('Domanda 1 di 5'), findsOneWidget);
+        // il tipo è lo stesso, ma dopo l'invio la carrozzella riparte vuota
+        await tester.tap(find.text('UH-169D'));
+        await tester.pumpAndSettle();
+        expect(find.text('Su quale carrozzella?'), findsOneWidget);
+        expect(find.text('601'), findsNothing);
       }, _github);
     });
   }

@@ -319,6 +319,9 @@ class FlightActivity {
   final double flightHours;
   final String? description;
   final bool isPoligono;
+  // Macchina della flotta, come sulla manutenzione (facoltative).
+  final String? matricolaMilitare;
+  final String? numeroCorrozzella;
 
   /// "Corso iniziale" / "Corso di ripristino": voli del corso (storico).
   final String? activityType;
@@ -340,6 +343,8 @@ class FlightActivity {
     required this.flightHours,
     this.description,
     this.isPoligono = false,
+    this.matricolaMilitare,
+    this.numeroCorrozzella,
     this.activityType,
     this.isValidated = false,
     this.validatedBy,
@@ -359,6 +364,8 @@ class FlightActivity {
     flightHours: (j['flight_hours'] as num).toDouble(),
     description: j['description'] as String?,
     isPoligono: j['is_poligono'] as bool? ?? false,
+    matricolaMilitare: j['matricola_militare'] as String?,
+    numeroCorrozzella: j['numero_corrozzella'] as String?,
     activityType: j['activity_type'] as String?,
     isValidated: j['is_validated'] as bool? ?? false,
     validatedBy: j['validated_by'] as String?,
@@ -390,6 +397,8 @@ class FlightActivity {
     'flight_hours': flightHours,
     'description': description,
     'is_poligono': isPoligono,
+    if (matricolaMilitare != null) 'matricola_militare': matricolaMilitare,
+    if (numeroCorrozzella != null) 'numero_corrozzella': numeroCorrozzella,
     'submitted_by': submittedBy,
     if (activityType != null) 'activity_type': activityType,
   };
@@ -410,6 +419,8 @@ class TobActivity {
   /// righe precedenti all'introduzione del campo.
   final double flightHours;
   final String? description;
+  final String? matricolaMilitare;
+  final String? numeroCorrozzella;
 
   /// "Corso iniziale" / "Corso di ripristino" (storico).
   final String? activityType;
@@ -432,6 +443,8 @@ class TobActivity {
     required this.activityDate,
     this.flightHours = 0,
     this.description,
+    this.matricolaMilitare,
+    this.numeroCorrozzella,
     this.activityType,
     this.isValidated = false,
     this.validatedBy,
@@ -452,6 +465,8 @@ class TobActivity {
     activityDate: DateTime.parse(j['activity_date'] as String),
     flightHours: (j['flight_hours'] as num?)?.toDouble() ?? 0,
     description: j['description'] as String?,
+    matricolaMilitare: j['matricola_militare'] as String?,
+    numeroCorrozzella: j['numero_corrozzella'] as String?,
     activityType: j['activity_type'] as String?,
     isValidated: j['is_validated'] as bool? ?? false,
     validatedBy: j['validated_by'] as String?,
@@ -486,6 +501,8 @@ class TobActivity {
     'activity_date': activityDate.toIso8601String().split('T').first,
     'flight_hours': flightHours,
     'description': description,
+    if (matricolaMilitare != null) 'matricola_militare': matricolaMilitare,
+    if (numeroCorrozzella != null) 'numero_corrozzella': numeroCorrozzella,
     'submitted_by': submittedBy,
     if (activityType != null) 'activity_type': activityType,
   };

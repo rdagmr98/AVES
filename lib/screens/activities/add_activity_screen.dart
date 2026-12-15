@@ -64,8 +64,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   Set<String> _maintenanceRoles = {'Eseguita'};
   DateTime? _maintenanceDateFrom;
   DateTime? _maintenanceDateTo;
-  final _maintenanceMatricolaCtrl = TextEditingController();
-  final _maintenanceNumCarrCtrl = TextEditingController();
+  // Macchina della flotta: una sola coppia per manutenzione, volo e TOB,
+  // svuotata quando cambia il tipo di attività o di elicottero.
+  final _matricolaCtrl = TextEditingController();
+  final _carrCtrl = TextEditingController();
   final _maintenanceOrdLavCtrl = TextEditingController();
 
   int? _flightHelicopterId;
@@ -98,8 +100,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
   @override
   void dispose() {
     _maintenanceDescCtrl.dispose();
-    _maintenanceMatricolaCtrl.dispose();
-    _maintenanceNumCarrCtrl.dispose();
+    _matricolaCtrl.dispose();
+    _carrCtrl.dispose();
     _maintenanceOrdLavCtrl.dispose();
     _flightDescCtrl.dispose();
     _tobDescCtrl.dispose();
@@ -164,12 +166,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                   ? null
                   : _maintenanceDescCtrl.text.trim(),
               activityType: null,
-              matricolaMilitare: _maintenanceMatricolaCtrl.text.trim().isEmpty
-                  ? null
-                  : _maintenanceMatricolaCtrl.text.trim(),
-              numeroCorrozzella: _maintenanceNumCarrCtrl.text.trim().isEmpty
-                  ? null
-                  : _maintenanceNumCarrCtrl.text.trim(),
+              matricolaMilitare: _text(_matricolaCtrl),
+              numeroCorrozzella: _text(_carrCtrl),
               ordineLavoro: _maintenanceOrdLavCtrl.text.trim().isEmpty
                   ? null
                   : _maintenanceOrdLavCtrl.text.trim(),
@@ -246,6 +244,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
               ? null
               : _flightDescCtrl.text.trim(),
           isPoligono: _flightIsPoligono,
+          matricolaMilitare: _text(_matricolaCtrl),
+          numeroCorrozzella: _text(_carrCtrl),
           submittedBy: user.id,
         ),
       );
@@ -295,6 +295,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           activityDate: _tobDate,
           flightHours: hours,
           description: description,
+          matricolaMilitare: _text(_matricolaCtrl),
+          numeroCorrozzella: _text(_carrCtrl),
           submittedBy: user.id,
         ),
       );
@@ -376,8 +378,8 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       _usefulHelicopterId = null;
     });
     _maintenanceDescCtrl.clear();
-    _maintenanceMatricolaCtrl.clear();
-    _maintenanceNumCarrCtrl.clear();
+    _matricolaCtrl.clear();
+    _carrCtrl.clear();
     _maintenanceOrdLavCtrl.clear();
     _flightDescCtrl.clear();
     _tobDescCtrl.clear();
@@ -392,6 +394,9 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
   }
+
+  static String? _text(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
 
   /// Selezione ancora valida, altrimenti l'unica opzione disponibile o null.
   static int? _keepOrOnly(int? current, Iterable<int> ids) =>
@@ -512,16 +517,6 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
     }
 
     _type = type;
-    final aircraft = [
-      for (final a in GhDbService().aircraft)
-        if (a['helicopter_type_id'] == _maintenanceHelicopterId) a,
-    ];
-    // Carrozzelle da Situazione Flotta (aves-data aircraft.json, admin in
-    // Impostazioni): la matricola viene da sola; fuori elenco si scrive a mano.
-    final carr = _maintenanceNumCarrCtrl.text.trim();
-    final listed = aircraft
-        .where((a) => '${a['carrozzella']}' == carr)
-        .firstOrNull;
 
     // Scelta singola: si passa da soli alla domanda dopo.
     void pick(VoidCallback change) => setState(() {
@@ -566,16 +561,111 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
       color: AppColors.textSecondary,
       height: 1.35,
     );
-    _Step heliStep(
+    // Tipo di elicottero, poi la macchina della flotta: carrozzelle da
+    // Situazione Flotta (aves-data aircraft.json, admin in Impostazioni), la
+    // matricola viene da sola; fuori elenco si scrive a mano.
+    List<_Step> heliSteps(
       List<_HelicopterOption> options,
       int? id,
       ValueSetter<int> set,
-    ) => _Step(
-      'Su quale elicottero?',
-      choices(options, id, set, images: true),
-      skip: options.length == 1,
-      ready: id != null,
-    );
+    ) {
+      final aircraft = [
+        for (final a in GhDbService().aircraft)
+          if (a['helicopter_type_id'] == id) a,
+      ];
+      final carr = _carrCtrl.text.trim();
+      final listed = aircraft
+          .where((a) => '${a['carrozzella']}' == carr)
+          .firstOrNull;
+      return [
+        _Step(
+          'Su quale elicottero?',
+          choices(options, id, (v) {
+            if (v != id) {
+              _carrCtrl.clear();
+              _matricolaCtrl.clear();
+            }
+            set(v);
+          }, images: true),
+          skip: options.length == 1,
+          ready: id != null,
+        ),
+        _Step(
+          'Su quale carrozzella?',
+          optional: true,
+          filled: carr.isNotEmpty,
+          ListView(
+            children: [
+              if (aircraft.isNotEmpty) ...[
+                BigChoices(
+                  columns: 3,
+                  children: [
+                    for (final a in aircraft)
+                      BigChoice(
+                        label: '${a['carrozzella']}',
+                        check: false,
+                        selected: a == listed,
+                        onTap: () => pick(() {
+                          _carrCtrl.text = '${a['carrozzella']}';
+                          _matricolaCtrl.text = a['matricola'] as String? ?? '';
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextField(
+                controller: _carrCtrl,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(fontSize: 22),
+                onChanged: (v) => setState(() {
+                  final m = aircraft
+                      .where((a) => '${a['carrozzella']}' == v.trim())
+                      .firstOrNull;
+                  // matricola dell'elenco solo per una carrozzella dell'elenco
+                  if (m != null) {
+                    _matricolaCtrl.text = m['matricola'] as String? ?? '';
+                  } else if (aircraft.any(
+                    (a) => a['matricola'] == _matricolaCtrl.text,
+                  )) {
+                    _matricolaCtrl.clear();
+                  }
+                }),
+                decoration: InputDecoration(
+                  hintText: aircraft.isEmpty
+                      ? 'Numero di carrozzella'
+                      : 'Non è in elenco? Scrivi il numero',
+                ),
+              ),
+              if (listed != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Matricola ${listed['matricola'] ?? '-'}',
+                    textAlign: TextAlign.center,
+                    style: muted,
+                  ),
+                )
+              else if (carr.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: LabeledField(
+                    label: 'Matricola militare',
+                    optional: true,
+                    child: TextField(
+                      controller: _matricolaCtrl,
+                      style: const TextStyle(fontSize: 22),
+                      decoration: const InputDecoration(
+                        hintText: 'es. MM80588',
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ];
+    }
     // «Nome (dettagli)»: i dettagli sotto, più piccoli.
     (String, String?) split(String s) {
       final i = s.indexOf(' (');
@@ -589,7 +679,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
 
     final steps = switch (type) {
       0 => <_Step>[
-        heliStep(
+        ...heliSteps(
           maintenanceHelicopters,
           _maintenanceHelicopterId,
           (id) => _maintenanceHelicopterId = id,
@@ -772,89 +862,13 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
           ),
         ],
         _Step(
-          'Su quale carrozzella?',
-          optional: true,
-          filled: carr.isNotEmpty,
-          ListView(
-            children: [
-              if (aircraft.isNotEmpty) ...[
-                BigChoices(
-                  columns: 3,
-                  children: [
-                    for (final a in aircraft)
-                      BigChoice(
-                        label: '${a['carrozzella']}',
-                        check: false,
-                        selected: a == listed,
-                        onTap: () => pick(() {
-                          _maintenanceNumCarrCtrl.text = '${a['carrozzella']}';
-                          _maintenanceMatricolaCtrl.text =
-                              a['matricola'] as String? ?? '';
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-              ],
-              TextField(
-                controller: _maintenanceNumCarrCtrl,
-                keyboardType: TextInputType.number,
-                style: const TextStyle(fontSize: 22),
-                onChanged: (v) => setState(() {
-                  final m = aircraft
-                      .where((a) => '${a['carrozzella']}' == v.trim())
-                      .firstOrNull;
-                  // matricola dell'elenco solo per una carrozzella dell'elenco
-                  if (m != null) {
-                    _maintenanceMatricolaCtrl.text =
-                        m['matricola'] as String? ?? '';
-                  } else if (aircraft.any(
-                    (a) => a['matricola'] == _maintenanceMatricolaCtrl.text,
-                  )) {
-                    _maintenanceMatricolaCtrl.clear();
-                  }
-                }),
-                decoration: InputDecoration(
-                  hintText: aircraft.isEmpty
-                      ? 'Numero di carrozzella'
-                      : 'Non è in elenco? Scrivi il numero',
-                ),
-              ),
-              if (listed != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Matricola ${listed['matricola'] ?? '-'}',
-                    textAlign: TextAlign.center,
-                    style: muted,
-                  ),
-                )
-              else if (carr.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: LabeledField(
-                    label: 'Matricola militare',
-                    optional: true,
-                    child: TextField(
-                      controller: _maintenanceMatricolaCtrl,
-                      style: const TextStyle(fontSize: 22),
-                      decoration: const InputDecoration(
-                        hintText: 'es. MM80588',
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        _Step(
           'Che lavoro hai fatto?',
           optional: true,
           note(_maintenanceDescCtrl),
         ),
       ],
       1 => <_Step>[
-        heliStep(
+        ...heliSteps(
           flightHelicopters,
           _flightHelicopterId,
           (id) => _flightHelicopterId = id,
@@ -895,7 +909,7 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
         _Step('Note', optional: true, note(_flightDescCtrl)),
       ],
       2 => <_Step>[
-        heliStep(
+        ...heliSteps(
           tobHelicopters,
           _tobHelicopterId,
           (id) => _tobHelicopterId = id,
@@ -1154,6 +1168,10 @@ class _AddActivityScreenState extends ConsumerState<AddActivityScreen> {
                                 enabled: enabled[i],
                                 onTap: () => enabled[i]
                                     ? setState(() {
+                                        if (i != _type) {
+                                          _carrCtrl.clear();
+                                          _matricolaCtrl.clear();
+                                        }
                                         _type = i;
                                         _step = 0;
                                         _running = true;
