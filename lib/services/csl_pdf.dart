@@ -283,9 +283,6 @@ pw.Document buildCslPdf({
   required pw.Font bold,
   pw.ImageProvider? logo,
   String filterInfo = '',
-  // ponytail: solo per la versione timbri del MdQ (tool/csl.dart --timbri);
-  // diventa fisso quando la modifica dei timbri entra in vigore.
-  bool timbri = false,
   bool p66 = false,
 }) {
   final theme = pw.ThemeData.withFont(base: regular, bold: bold);
@@ -297,7 +294,7 @@ pw.Document buildCslPdf({
       for (final (i, person) in _byPerson(rows).indexed)
         _keep([
           if (i == 0) _sectionBand(title),
-          _table(privilegeTypes, person, medium, timbri: timbri),
+          _table(privilegeTypes, person, medium),
         ]),
   ];
   pdf.addPage(
@@ -321,11 +318,11 @@ pw.Document buildCslPdf({
                 'quelle della Licenza di Manutentore Aeronautico Militare '
                 '(AER(EP).P-66). '
                 '${p66 ? 'Currency secondo AER(EP).P-66 66.A.20(b)2: 6 mesi di esperienza ($p66RequiredDays giornate utili, AER(EP).DT-2019-024) negli ultimi 2 anni, sul tipo e nella categoria, con seminari NAM e MHF validi; la scadenza è quella del requisito.' : 'La scadenza è la prima scadenza della currency manutentiva.'}'
-                '${timbri ? ' Timbro: numero di autorizzazione e forma della categoria (procedura P4-04).' : ''}',
+                ' Timbro: numero di autorizzazione e forma della categoria (procedura P4-04).',
                 style: const pw.TextStyle(fontSize: 10, color: _ink),
               ),
             ),
-          _table(privilegeTypes, const [], medium, head: true, timbri: timbri),
+          _table(privilegeTypes, const [], medium, head: true),
         ],
       ),
       footer: (_) => _pageFooter(filterInfo, privilegeTypes),
@@ -626,11 +623,9 @@ pw.Widget _table(
   List<CslRow> rows,
   pw.Font medium, {
   bool head = false,
-  bool timbri = false,
 }) {
   const side = pw.BorderSide(color: _line, width: 0.5);
   final n = privilegeTypes.length;
-  final t = timbri ? 1 : 0;
   return pw.Table(
     border: pw.TableBorder(
       left: side,
@@ -643,13 +638,13 @@ pw.Widget _table(
     defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
     columnWidths: {
       0: const pw.FixedColumnWidth(24),
-      1: pw.FixedColumnWidth(timbri ? 160 : 202),
+      1: const pw.FixedColumnWidth(160),
       2: const pw.FixedColumnWidth(88),
       3: const pw.FixedColumnWidth(56),
-      if (timbri) 4: const pw.FixedColumnWidth(52),
-      t + 4: const pw.FixedColumnWidth(50),
-      for (var i = 0; i < n; i++) i + t + 5: const pw.FlexColumnWidth(),
-      n + t + 5: const pw.FixedColumnWidth(68),
+      4: const pw.FixedColumnWidth(52),
+      5: const pw.FixedColumnWidth(50),
+      for (var i = 0; i < n; i++) i + 6: const pw.FlexColumnWidth(),
+      n + 6: const pw.FixedColumnWidth(68),
     },
     children: [
       if (head)
@@ -663,7 +658,7 @@ pw.Widget _table(
             _headerCell('Nominativo', align: pw.Alignment.centerLeft),
             _headerCell('Categoria'),
             _headerCell('Licenza'),
-            if (timbri) _headerCell('Timbro'),
+            _headerCell('Timbro'),
             _headerCell('Tipo'),
             for (final pt in privilegeTypes) _headerCell(pt.code),
             _headerCell('Scadenza'),
@@ -679,7 +674,7 @@ pw.Widget _table(
             _nameCell(rows[r].name),
             _dataCell(rows[r].category, font: medium),
             _dataCell(rows[r].licenseNumber, color: _muted),
-            if (timbri) _stampCell(rows[r].stamps, medium),
+            _stampCell(rows[r].stamps, medium),
             _dataCell(rows[r].helicopter, font: medium),
             for (final pt in privilegeTypes)
               rows[r].goPrivilegeIds.contains(pt.id)
