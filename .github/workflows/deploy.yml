@@ -1,0 +1,62 @@
+# Pubblica AVES Tecnici su https://rdagmr98.github.io/AVES/
+# Il codice sta nel repo privato rdagmr98/AVES-src; qui restano solo i workflow e push/
+# (aves-data push.yml fa checkout di questo repo per push/notify.mjs).
+# Lo avvia trigger.yml di AVES-src a ogni push su main (commit vuoto qui con la deploy key in scrittura).
+# Segreti di questo repo:
+#   SRC_DEPLOY_KEY  chiave privata della deploy key in sola lettura di rdagmr98/AVES-src
+#   AVES_READ_PAT   PAT fine-grained del sito su rdagmr98/aves-data (finisce nel JS pubblicato)
+name: Deploy AVES to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout AVES-src
+        uses: actions/checkout@v4
+        with:
+          repository: rdagmr98/AVES-src
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release --base-href /AVES/ --dart-define=READ_PAT=${{ secrets.AVES_READ_PAT }}
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./build/web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
